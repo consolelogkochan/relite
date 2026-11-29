@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\PasswordResetRequest;
 use App\Support\RecoveryCode;
+use App\Support\UserSessions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,17 +37,10 @@ class PasswordResetController extends Controller
 
         DB::transaction(function () use ($request, $user, $recoveryCode): void {
             $user->password = $request->string('password')->toString();
-            // 「ログインしたまま」のクッキーを、ほかの端末で使えなくする
-            $user->setRememberToken(Str::random(60));
             $user->recovery_code_hash = RecoveryCode::hash($recoveryCode);
+            // ほかの端末のログインを切る（App\Support\UserSessions。remember_token の作り直しは、下の save() で保存する）
+            UserSessions::endAll($user);
             $user->save();
-
-            // ほかの端末のログインを切る（セッションをデータベースに置いているときは、その利用者の行を消す）
-            if (config('session.driver') === 'database') {
-                DB::table(config()->string('session.table', 'sessions'))
-                    ->where('user_id', $user->getKey())
-                    ->delete();
-            }
         });
 
         Inertia::flash('recoveryCode', RecoveryCode::format($recoveryCode));

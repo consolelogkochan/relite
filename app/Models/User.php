@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -19,6 +20,16 @@ class User extends Authenticatable
 
     /** 共有ID の長さ */
     public const SHARE_ID_LENGTH = 12;
+
+    /**
+     * モデルの既定の値。作ったばかりで読み直していないモデルでも、管理者でない（false）にする
+     * （列の既定の値はデータベースの側にしか無く、読み直すまでモデルに入らないため）
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_admin' => false,
+    ];
 
     /**
      * Get the attributes that should be cast.
@@ -51,6 +62,16 @@ class User extends Authenticatable
     public function isGuest(): bool
     {
         return $this->guest_expires_at !== null;
+    }
+
+    /**
+     * 登録に使った招待コード（招待コードの側の user_id で引く。登録の前に作られた利用者には無い）
+     *
+     * @return HasOne<InvitationCode, $this>
+     */
+    public function invitationCode(): HasOne
+    {
+        return $this->hasOne(InvitationCode::class);
     }
 
     /**

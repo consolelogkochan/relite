@@ -75,4 +75,13 @@ class UserTableTest extends TestCase
 
         $this->assertFalse($user->fresh()?->is_admin);
     }
+
+    public function test_a_new_user_is_not_an_admin_before_reloading(): void
+    {
+        $made = new User;
+        $this->assertFalse($made->is_admin);
+
+        $created = User::factory()->create();
+        $this->assertFalse($created->is_admin);
+    }
 }

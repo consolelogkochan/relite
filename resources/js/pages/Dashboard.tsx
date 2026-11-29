@@ -3,7 +3,12 @@ import { Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import type { SharedProps } from '@/types';
 
-export default function Dashboard() {
+type DashboardProps = {
+    /** 管理者にだけ届く（管理者でない人には、この値そのものが渡らない） */
+    canOpenAdmin?: boolean;
+};
+
+export default function Dashboard({ canOpenAdmin = false }: DashboardProps) {
     const { auth } = usePage<SharedProps>().props;
 
     return (
@@ -19,6 +24,13 @@ export default function Dashboard() {
                     </Button>
                 </div>
             </header>
+            {canOpenAdmin && (
+                <nav>
+                    <Link href="/admin" className="text-sm underline">
+                        管理者の画面
+                    </Link>
+                </nav>
+            )}
         </main>
     );
 }
