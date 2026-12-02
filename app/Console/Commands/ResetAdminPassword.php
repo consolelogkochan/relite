@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Support\RecoveryCode;
+use App\Support\Terminal;
 use App\Support\UserSessions;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rules\Password;
 #[Description('管理者のパスワードを再設定し、新しい回復コードを出す')]
 class ResetAdminPassword extends Command
 {
-    public function handle(): int
+    public function handle(Terminal $terminal): int
     {
         $loginId = Str::lower($this->stringArgument('login_id'));
         $user = User::query()->where('login_id', $loginId)->first();
@@ -33,7 +34,17 @@ class ResetAdminPassword extends Command
             return self::FAILURE;
         }
 
-        // 端末に映さない入力。映さずに尋ねられないときは、映したまま尋ねるのではなく誤りで止める（第2引数の false）
+        // 入力が端末でないときは、パスワードを尋ねる前に終える。本番で ssh に -t を付けずに動かすと、
+        // 下の secret() は誤りで止まらず、打ったパスワードを隠さずに尋ねた（2026-12-02 の実測。-t 付きでは隠れた）
+        if (! $terminal->inputIsInteractive()) {
+            $this->error('端末が割り当てられていません。ssh に -t を付けて動かしてください。');
+            $this->error('何も変えていません。');
+
+            return self::FAILURE;
+        }
+
+        // 端末に映さない入力。第2引数の false は、隠せないと分かったときに映したまま尋ねず誤りで止めるためのもの。
+        // ただし端末が無いときはこれで止まらなかったので、上で端末かを確かめている
         $password = $this->secretString('新しいパスワード');
         $confirmation = $this->secretString('新しいパスワード（確認）');
 

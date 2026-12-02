@@ -6,6 +6,7 @@ use App\Console\Commands\ResetAdminPassword;
 use App\Models\InvitationCode;
 use App\Models\User;
 use App\Support\RecoveryCode;
+use App\Support\Terminal;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,31 @@ class AdminCommandTest extends TestCase
     private const ASK_PASSWORD = '新しいパスワード';
 
     private const ASK_CONFIRMATION = '新しいパスワード（確認）';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // テストを動かす入力は端末ではないので、ふだんは端末があることにする（admin:reset が尋ねる前に止まらないように）
+        $this->terminal(true);
+    }
+
+    /** admin:reset が受け取る「入力が端末か」の答えを差し替える */
+    private function terminal(bool $interactive): Terminal
+    {
+        $terminal = new class($interactive) extends Terminal
+        {
+            public function __construct(private bool $interactive) {}
+
+            public function inputIsInteractive(): bool
+            {
+                return $this->interactive;
+            }
+        };
+        $this->app->instance(Terminal::class, $terminal);
+
+        return $terminal;
+    }
 
     private function makeAdmin(string $loginId = 'boss'): User
     {
@@ -123,6 +149,31 @@ class AdminCommandTest extends TestCase
         $this->assertSame($before, $user->fresh()?->only(['password', 'recovery_code_hash', 'remember_token']));
     }
 
+    // 一覧の8（本番の ssh で -t を付けずに動かしたとき）
+    public function test_reset_stops_before_asking_when_the_input_is_not_a_terminal_and_changes_nothing(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->app->make('session')->forgetDrivers();
+        $admin = $this->makeAdmin();
+        $admin->setRememberToken('remember-token-before');
+        $admin->save();
+        DB::table('sessions')->insert([
+            ['id' => 'admin-device', 'user_id' => $admin->id, 'payload' => '', 'last_activity' => time()],
+        ]);
+        $before = $admin->fresh()?->only(['password', 'recovery_code_hash', 'remember_token']);
+        $this->terminal(false);
+
+        // 尋ねれば expectsQuestion が無いので落ちる
+        $this->command('admin:reset', ['login_id' => 'boss'])
+            ->expectsOutput('端末が割り当てられていません。ssh に -t を付けて動かしてください。')
+            ->expectsOutput('何も変えていません。')
+            ->doesntExpectOutputToContain('新しい回復コード')
+            ->assertFailed();
+
+        $this->assertSame($before, $admin->fresh()?->only(['password', 'recovery_code_hash', 'remember_token']));
+        $this->assertTrue(DB::table('sessions')->where('id', 'admin-device')->exists());
+    }
+
     // 一覧の5
     public function test_reset_changes_nothing_when_the_password_breaks_the_rules_or_the_two_differ(): void
     {
@@ -206,7 +257,7 @@ class AdminCommandTest extends TestCase
         $command->setInput($input);
         $command->setOutput($output);
 
-        $this->assertSame(Command::SUCCESS, $command->handle());
+        $this->assertSame(Command::SUCCESS, $command->handle($this->terminal(true)));
 
         preg_match_all('/^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/m', $buffer->fetch(), $matches);
         $this->assertCount(1, $matches[0]);
