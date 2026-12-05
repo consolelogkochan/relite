@@ -1,0 +1,94 @@
+name: Release
+
+# r で始まるタグ（rYYYYMMDD-N）を push すると、そのコミットから置く固まりを作り、GitHub の Release に載せる。
+# サーバーには触れない。サーバーでは人が SSH で deploy.sh <タグ> を打ち、Release から取ってきて置く（deploy/deploy.sh）。
+on:
+    push:
+        tags: ['r*']
+
+# 既定は何の権限も持たない。ジョブごとに要るものだけを書く
+permissions: {}
+
+jobs:
+    # 作るジョブ。読むだけの権限で、ほかの作り手の部品（PHP の用意）と npm・Composer の部品が動く
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        outputs:
+            commit: ${{ steps.tag.outputs.commit }}
+
+        steps:
+            # main の履歴と比べるため、全部の履歴を取り出す。トークンは作業ツリーに残さない
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            # タグの形と、タグのコミットが main の上にあることを確かめる（違えば失敗し、Release は作らない）
+            - id: tag
+              env:
+                  TAG: ${{ github.ref_name }}
+              run: |
+                  commit="$(bash deploy/release/check-tag.sh "$TAG" origin/main)"
+                  echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+              with:
+                  php-version: '8.5'
+                  coverage: none
+
+            # npm のキャッシュは使わない（ほかの run が作ったものを、固まりを作るジョブに持ち込まないため）
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: '24'
+
+            - run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+
+            - run: npm ci
+
+            - run: npm run build
+
+            # 置くものの一覧だけを空のフォルダに写し、固める前に確かめてから固める
+            - env:
+                  TAG: ${{ github.ref_name }}
+              run: |
+                  bash deploy/release/assemble.sh . "${RUNNER_TEMP}/bundle"
+                  bash deploy/release/check-bundle.sh "${RUNNER_TEMP}/bundle"
+                  bash deploy/release/pack.sh "${RUNNER_TEMP}/bundle" "$TAG" "${RUNNER_TEMP}/out"
+
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: bundle
+                  path: ${{ runner.temp }}/out/
+                  if-no-files-found: error
+                  retention-days: 1
+
+    # 載せるジョブ。書き込みの権限を持つので、GitHub 自身が作る部品（download-artifact と、ランナーにある gh）だけを使う。
+    # リポジトリは取り出さず、受け取った固まりも動かさない
+    publish:
+        needs: build
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: bundle
+                  path: out
+
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  TAG: ${{ github.ref_name }}
+                  COMMIT: ${{ needs.build.outputs.commit }}
+              run: |
+                  gh release create "$TAG" \
+                      "out/relite-${TAG}.tar.gz" \
+                      "out/relite-${TAG}.tar.gz.sha256" \
+                      --verify-tag \
+                      --title "$TAG" \
+                      --notes "コミット：${COMMIT}"
