@@ -3,6 +3,7 @@
 namespace Tests\Feature\Deploy;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -11,6 +12,16 @@ use Symfony\Component\Process\Process;
 class DeployScriptTest extends ScriptTestCase
 {
     private const string TAG = 'r20261203-1';
+
+    private const string VERSION = '2（2026-12-05）';
+
+    /**
+     * 本番のサーバーにあると確かめたコマンド（2026-12-05、人の確かめ）。PHP は偽物（bin/php）を使う
+     */
+    private const array SERVER_COMMANDS = [
+        'bash', 'env', 'readlink', 'basename', 'find', 'sort', 'awk', 'ln', 'chmod',
+        'mkdir', 'rmdir', 'rm', 'mv', 'cat', 'curl', 'tar', 'gzip',
+    ];
 
     private string $home;
 
@@ -48,7 +59,7 @@ class DeployScriptTest extends ScriptTestCase
         $this->publish(self::TAG);
 
         // 偽の PHP：artisan だけを偽にし、ほか（sha256 の計算など）は本物の PHP に渡す
-        $this->write("{$this->root}/bin/php", <<<'SH'
+        $this->write("{$this->root}/bin/php", str_replace('@REAL_PHP@', PHP_BINARY, <<<'SH'
             #!/usr/bin/env bash
             if [ "${1:-}" = artisan ]; then
                 shift
@@ -59,9 +70,10 @@ class DeployScriptTest extends ScriptTestCase
                 esac
                 exit 0
             fi
-            exec php "$@"
-            SH);
+            exec '@REAL_PHP@' "$@"
+            SH));
         chmod("{$this->root}/bin/php", 0700);
+        $this->makeServerPath();
         $this->setAbout('production', false);
 
         // 偽の公開の URL：状態のファイルに書いた番号を返す
@@ -79,6 +91,21 @@ class DeployScriptTest extends ScriptTestCase
         $this->server?->stop(0);
 
         parent::tearDown();
+    }
+
+    /**
+     * 本番のサーバーにあると確かめたコマンドだけを入れたフォルダを作り、deploy.sh の PATH にする。
+     * ここに無いコマンド（mktemp など）を deploy.sh が使うと、テストで見つからずに落ちる。
+     */
+    private function makeServerPath(): void
+    {
+        mkdir("{$this->root}/server-bin");
+        $finder = new ExecutableFinder;
+        foreach (self::SERVER_COMMANDS as $name) {
+            $path = $finder->find($name);
+            $this->assertNotNull($path, "テストの環境に {$name} がありません。");
+            symlink($path, "{$this->root}/server-bin/{$name}");
+        }
     }
 
     private function freePort(): int
@@ -129,7 +156,8 @@ class DeployScriptTest extends ScriptTestCase
      */
     private function deploy(string $argument, array $env = []): Process
     {
-        return $this->runCommand(['bash', $this->repoPath('deploy/deploy.sh'), $argument], $env + [
+        return $this->runCommand(["{$this->root}/server-bin/bash", $this->repoPath('deploy/deploy.sh'), $argument], $env + [
+            'PATH' => "{$this->root}/server-bin",
             'RELITE_BASE' => $this->home,
             'RELITE_RELEASE_URL' => $this->releaseUrl,
             'RELITE_PHP' => "{$this->root}/bin/php",
@@ -164,6 +192,7 @@ class DeployScriptTest extends ScriptTestCase
     private function assertNothingLeftBehind(): void
     {
         $this->assertSame([], array_values(array_diff((array) scandir("{$this->root}/tmp"), ['.', '..'])), '一時のファイルが残っている');
+        $this->assertFileDoesNotExist("{$this->home}/relite/.deploy-tmp");
         $this->assertFileDoesNotExist("{$this->home}/relite/.deploy.lock");
     }
 
@@ -175,7 +204,7 @@ class DeployScriptTest extends ScriptTestCase
 
         $this->assertSame(0, $result->getExitCode(), $result->getErrorOutput());
         $hash = hash_file('sha256', $this->repoPath('deploy/deploy.sh'));
-        $this->assertSame("deploy.sh 版 1（2026-12-03）（このファイルの sha256 {$hash}）\n", $result->getOutput());
+        $this->assertSame('deploy.sh 版 '.self::VERSION."（このファイルの sha256 {$hash}）\n", $result->getOutput());
     }
 
     // 一覧の6：合えば、展開し、shared に結び、Basic 認証を足し、migrate・optimize をして、current を切り替える
@@ -185,7 +214,7 @@ class DeployScriptTest extends ScriptTestCase
         $result = $this->deploy(self::TAG);
 
         $this->assertSame(0, $result->getExitCode(), $result->getErrorOutput());
-        $this->assertStringStartsWith('deploy.sh 版 1（2026-12-03）', $result->getOutput());
+        $this->assertStringStartsWith('deploy.sh 版 '.self::VERSION, $result->getOutput());
         $dest = "{$this->home}/relite/releases/".self::TAG;
 
         $this->assertSame('releases/'.self::TAG, $this->currentTarget());
@@ -208,6 +237,22 @@ class DeployScriptTest extends ScriptTestCase
         $this->assertStringContainsString('sha256 が合いました', $result->getOutput());
         $this->assertStringContainsString("{$this->checkUrl} はパスワード無しで 401", $result->getOutput());
         $this->assertStringContainsString('環境=production Debug=false', $result->getOutput());
+        $this->assertSame(['7fe45fe', self::TAG], $this->releaseNames());
+        $this->assertNothingLeftBehind();
+    }
+
+    // 前の deploy.sh が残した一時のフォルダ（.deploy-tmp）があれば、消して知らせ、置くのを進める
+
+    public function test_deploy_removes_a_leftover_temporary_folder_and_goes_on(): void
+    {
+        $this->write("{$this->home}/relite/.deploy-tmp/relite-".self::TAG.'.tar.gz', 'stale');
+
+        $result = $this->deploy(self::TAG);
+
+        $this->assertSame(0, $result->getExitCode(), $result->getErrorOutput());
+        $this->assertStringContainsString("前の deploy.sh が残した一時のフォルダ（{$this->home}/relite/.deploy-tmp）を消しました。", $result->getOutput());
+        $this->assertStringContainsString('sha256 が合いました', $result->getOutput());
+        $this->assertSame('releases/'.self::TAG, $this->currentTarget());
         $this->assertSame(['7fe45fe', self::TAG], $this->releaseNames());
         $this->assertNothingLeftBehind();
     }
@@ -420,7 +465,7 @@ class DeployScriptTest extends ScriptTestCase
 
         $first = $this->deploy('rollback');
         $this->assertSame(0, $first->getExitCode(), $first->getErrorOutput());
-        $this->assertStringStartsWith('deploy.sh 版 1（2026-12-03）', $first->getOutput());
+        $this->assertStringStartsWith('deploy.sh 版 '.self::VERSION, $first->getOutput());
         $this->assertSame('releases/r20261203-2', $this->currentTarget());
         $this->assertStringContainsString('マイグレーションは戻していません', $first->getOutput());
         $this->assertStringContainsString("{$this->checkUrl} はパスワード無しで 401", $first->getOutput());

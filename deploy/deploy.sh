@@ -18,7 +18,7 @@
 set -euo pipefail
 umask 077
 
-readonly DEPLOY_SH_VERSION='1（2026-12-03）'
+readonly DEPLOY_SH_VERSION='2（2026-12-05）'
 readonly KEEP_RELEASES=3
 readonly TAG_PATTERN='^r[0-9]{8}-[1-9][0-9]*$'
 
@@ -33,6 +33,8 @@ shared="${relite}/shared"
 current="${relite}/current"
 auth="${base}/relite-shared/htaccess-auth"
 lock="${relite}/.deploy.lock"
+# 一時のフォルダ（サーバーに mktemp が無いので、決まった場所に作る。錠を取った後にだけ触る）
+tmp_dir="${relite}/.deploy-tmp"
 
 tmp=""
 building=""
@@ -172,7 +174,12 @@ deploy() {
 
     # 取ってくる
     name="relite-${tag}.tar.gz"
-    tmp="$(mktemp -d "${TMPDIR:-/tmp}/relite-deploy.XXXXXX")"
+    if [ -e "$tmp_dir" ] || [ -L "$tmp_dir" ]; then
+        rm -rf "$tmp_dir"
+        say "前の deploy.sh が残した一時のフォルダ（${tmp_dir}）を消しました。"
+    fi
+    mkdir "$tmp_dir"
+    tmp="$tmp_dir"
     say "取ってきます：${release_url}/${tag}/${name}"
     curl -fsSL --max-time 300 -o "${tmp}/${name}" "${release_url}/${tag}/${name}" || die "固まりを取ってこられませんでした。"
     curl -fsSL --max-time 60 -o "${tmp}/${name}.sha256" "${release_url}/${tag}/${name}.sha256" || die "sha256 のファイルを取ってこられませんでした。"
