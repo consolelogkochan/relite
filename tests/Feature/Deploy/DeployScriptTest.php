@@ -13,7 +13,7 @@ class DeployScriptTest extends ScriptTestCase
 {
     private const string TAG = 'r20261203-1';
 
-    private const string VERSION = '2（2026-12-05）';
+    private const string VERSION = '3（2026-12-05）';
 
     /**
      * 本番のサーバーにあると確かめたコマンド（2026-12-05、人の確かめ）。PHP は偽物（bin/php）を使う
@@ -21,6 +21,21 @@ class DeployScriptTest extends ScriptTestCase
     private const array SERVER_COMMANDS = [
         'bash', 'env', 'readlink', 'basename', 'find', 'sort', 'awk', 'ln', 'chmod',
         'mkdir', 'rmdir', 'rm', 'mv', 'cat', 'curl', 'tar', 'gzip',
+    ];
+
+    /**
+     * 本番のサーバーの bash（4.2.46）で動くと確かめた書き方（2026-12-05、人の確かめ）。/tmp は 1777
+     */
+    private const array SERVER_SYNTAX_WORKS = [
+        'パイプ（|）', 'コマンド置換（$(…)）', 'ヒアストリング（<<<）', 'ヒアドキュメント（<<EOF）',
+    ];
+
+    /**
+     * 本番のサーバーで動かない書き方（/dev/fd も /proc/self/fd も無いため）。deploy.sh に入っていたら落とす
+     */
+    private const array SERVER_SYNTAX_FAILS = [
+        'プロセス置換（入力）' => '<(',
+        'プロセス置換（出力）' => '>(',
     ];
 
     private string $home;
@@ -196,6 +211,19 @@ class DeployScriptTest extends ScriptTestCase
         $this->assertFileDoesNotExist("{$this->home}/relite/.deploy.lock");
     }
 
+    // サーバーで動かない書き方（プロセス置換）を deploy.sh が使っていない
+
+    public function test_deploy_script_uses_no_syntax_that_fails_on_the_server(): void
+    {
+        $this->assertNotSame([], self::SERVER_SYNTAX_WORKS);
+        $script = $this->read($this->repoPath('deploy/deploy.sh'));
+
+        foreach (self::SERVER_SYNTAX_FAILS as $label => $needle) {
+            $lines = array_keys(array_filter(explode("\n", $script), fn (string $line) => str_contains($line, $needle)));
+            $this->assertSame([], array_map(fn (int $i) => $i + 1, $lines), "deploy.sh が {$label} を使っている行");
+        }
+    }
+
     // 一覧の10：手順が自分の版を表示する
 
     public function test_version_prints_the_version_and_the_sha256_of_the_script(): void
@@ -321,6 +349,30 @@ class DeployScriptTest extends ScriptTestCase
         $this->assertStringContainsString('固まりの中に、外を指す名前があります：./../escaped.txt', $result->getErrorOutput());
         $this->assertFileDoesNotExist("{$this->home}/relite/releases/escaped.txt");
         $this->assertFileDoesNotExist("{$this->home}/relite/escaped.txt");
+        $this->assertSame('releases/7fe45fe', $this->currentTarget());
+        $this->assertSame(['7fe45fe'], $this->releaseNames());
+        $this->assertSame('', $this->artisanCalls());
+        $this->assertNothingLeftBehind();
+    }
+
+    // 一覧の5：固まりの中の名前を1件も読めなければ、展開せずに止まる（読めないまま確かめを飛ばさない）
+
+    public function test_deploy_stops_when_no_name_can_be_read_from_the_bundle(): void
+    {
+        // 中身の無い固まりを、sha256 ごと作り直す（tar -tzf は何も出さずに 0 で終わる）
+        $dir = "{$this->root}/release/".self::TAG;
+        $tarball = "{$dir}/relite-".self::TAG.'.tar.gz';
+        $empty = "{$this->root}/empty-list";
+        $this->write($empty, '');
+        $tar = $this->runCommand(['tar', '-czf', $tarball, '-T', $empty]);
+        $this->assertSame(0, $tar->getExitCode(), $tar->getErrorOutput());
+        $this->assertSame('', $this->runCommand(['tar', '-tzf', $tarball])->getOutput());
+        $this->write("{$tarball}.sha256", hash_file('sha256', $tarball).'  relite-'.self::TAG.".tar.gz\n");
+
+        $result = $this->deploy(self::TAG);
+
+        $this->assertSame(1, $result->getExitCode());
+        $this->assertStringContainsString('固まりの中の名前を1件も読めませんでした', $result->getErrorOutput());
         $this->assertSame('releases/7fe45fe', $this->currentTarget());
         $this->assertSame(['7fe45fe'], $this->releaseNames());
         $this->assertSame('', $this->artisanCalls());
@@ -481,6 +533,32 @@ class DeployScriptTest extends ScriptTestCase
 
         // 戻しても版は消さない
         $this->assertSame(['7fe45fe', 'r20261203-10', 'r20261203-2'], $this->releaseNames());
+        $this->assertNothingLeftBehind();
+    }
+
+    // 一覧の9：版の一覧の数え方。版が0件なら空の1行を1件と数えず、版が1つ（今の版だけ）なら前が無いと止まる
+
+    public function test_rollback_with_no_release_says_there_is_none(): void
+    {
+        // current は残っているが、版のフォルダが1つも無い
+        $this->removeTree("{$this->home}/relite/releases/7fe45fe");
+
+        $result = $this->deploy('rollback');
+
+        $this->assertSame(1, $result->getExitCode());
+        $this->assertStringContainsString('に版が1つもありません', $result->getErrorOutput());
+        $this->assertSame('releases/7fe45fe', $this->currentTarget());
+        $this->assertNothingLeftBehind();
+    }
+
+    public function test_rollback_with_only_the_current_release_says_there_is_no_previous_one(): void
+    {
+        $result = $this->deploy('rollback');
+
+        $this->assertSame(1, $result->getExitCode());
+        $this->assertStringContainsString('今の版（7fe45fe）より前の版がありません', $result->getErrorOutput());
+        $this->assertSame('releases/7fe45fe', $this->currentTarget());
+        $this->assertSame(['7fe45fe'], $this->releaseNames());
         $this->assertNothingLeftBehind();
     }
 }

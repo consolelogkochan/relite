@@ -18,7 +18,7 @@
 set -euo pipefail
 umask 077
 
-readonly DEPLOY_SH_VERSION='2（2026-12-05）'
+readonly DEPLOY_SH_VERSION='3（2026-12-05）'
 readonly KEEP_RELEASES=3
 readonly TAG_PATTERN='^r[0-9]{8}-[1-9][0-9]*$'
 
@@ -39,6 +39,7 @@ tmp_dir="${relite}/.deploy-tmp"
 tmp=""
 building=""
 locked=""
+release_list=()
 
 say() {
     printf '%s\n' "$*"
@@ -93,6 +94,17 @@ list_releases() {
     done | sort | awk '{ print $4 }'
 }
 
+# 版の名前を古い順に、配列 release_list に読む。版が0件なら空の配列にする（空の1行を1件と数えない）。
+# サーバーに /dev/fd が無く、プロセス置換が使えないので、コマンド置換とヒアストリングで読む
+load_releases() {
+    local listing
+    listing="$(list_releases)"
+    release_list=()
+    if [ -n "$listing" ]; then
+        mapfile -t release_list <<< "$listing"
+    fi
+}
+
 current_name() {
     local target
     [ -L "$current" ] || die "${current} が近道ではありません。"
@@ -145,23 +157,23 @@ verify_current() {
 
 # 古い順に、残す数を超えた分を消す。今の current と、引数の版（切り替えの直前に current だった版）は消さない
 prune_releases() {
-    local keep_previous="${1:-}" keep_current names count remove i
+    local keep_previous="${1:-}" keep_current count remove i
     keep_current="$(current_name)"
-    mapfile -t names < <(list_releases)
-    count=${#names[@]}
+    load_releases
+    count=${#release_list[@]}
     remove=$((count - KEEP_RELEASES))
     i=0
     while [ "$i" -lt "$remove" ]; do
-        if [ "${names[$i]}" != "$keep_current" ] && [ "${names[$i]}" != "$keep_previous" ]; then
-            rm -rf "${releases:?}/${names[$i]}"
-            say "古い版を消しました：${names[$i]}"
+        if [ "${release_list[$i]}" != "$keep_current" ] && [ "${release_list[$i]}" != "$keep_previous" ]; then
+            rm -rf "${releases:?}/${release_list[$i]}"
+            say "古い版を消しました：${release_list[$i]}"
         fi
         i=$((i + 1))
     done
 }
 
 deploy() {
-    local tag="$1" name dest expected file_in_sum actual entry previous
+    local tag="$1" name dest expected file_in_sum actual entry entries previous
     [[ "$tag" =~ $TAG_PATTERN ]] || die "タグの形が rYYYYMMDD-N ではありません：${tag}"
     take_lock
 
@@ -194,12 +206,18 @@ deploy() {
     fi
     say "sha256 が合いました：${actual}"
 
-    # 中身の名前に、外へ出るもの（/ で始まる・.. を含む）が無いこと
+    # 中身の名前に、外へ出るもの（/ で始まる・.. を含む）が無いこと。
+    # 名前の一覧は一度ファイルに書き出してから読む。bash 4.2 は while の入力のリダイレクトが失敗しても set -e で止まらないので、
+    # 読めた件数を数え、1件も読めなければ止める
+    tar -tzf "${tmp}/${name}" > "${tmp}/entries"
+    entries=0
     while IFS= read -r entry; do
+        entries=$((entries + 1))
         case "$entry" in
             /* | .. | ../* | */../* | */..) die "固まりの中に、外を指す名前があります：${entry}。何も変えていません。" ;;
         esac
-    done < <(tar -tzf "${tmp}/${name}")
+    done < "${tmp}/entries"
+    [ "$entries" -gt 0 ] || die "固まりの中の名前を1件も読めませんでした。何も変えていません。"
 
     # ここから先で失敗したら、作りかけの版を消す（on_exit）
     building="$dest"
@@ -252,13 +270,15 @@ rollback() {
     local cur prev="" name found=""
     take_lock
     cur="$(current_name)"
-    while IFS= read -r name; do
+    load_releases
+    [ "${#release_list[@]}" -gt 0 ] || die "${releases} に版が1つもありません。"
+    for name in "${release_list[@]}"; do
         if [ "$name" = "$cur" ]; then
             found=1
             break
         fi
         prev="$name"
-    done < <(list_releases)
+    done
     [ -n "$found" ] || die "今の版（${cur}）が ${releases} にありません。"
     [ -n "$prev" ] || die "今の版（${cur}）より前の版がありません。"
     switch_to "$prev"
