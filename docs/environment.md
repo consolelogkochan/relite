@@ -69,7 +69,7 @@
 
 - 作業用の鍵でつなぐ。接続ポートは公式の頁にある専用の番号
 - `authorized_keys` の行の頭の `restrict`・`command=` は効かない（2026-12-01 実測。付けた鍵でも、送ったコマンドが動いた）。CI はサーバーの鍵を持たない（2-4c。サーバーが Release から取りに行く形）
-- **`admin:reset` を実際に使うときは、今も `ssh -t` を付ける**（端末が要るため）。付け忘れても、今の版は尋ねずに止まる：「端末が割り当てられていません。ssh に -t を付けて動かしてください。」「何も変えていません。」で終了コード 1（2026-12-06 実測。直しは `719386c`。2-4b で手で置いた版 `7fe45fe` には入っていない）
+- **`admin:reset` を実際に使うときは、今も `ssh -t` を付ける**（端末が要るため）。付け忘れても、今の版は尋ねずに止まる：「端末が割り当てられていません。ssh に -t を付けて動かしてください。」「何も変えていません。」で終了コード 1（2026-12-06 実測。直しは `719386c`）
 
 ### サーバーで使えるコマンドの注意（2026-12-02）
 
@@ -121,12 +121,51 @@
 
 ## コードの構成
 
-中身の無いアプリ（2026-11-23、2-3）。Laravel 13 の空のアプリに、Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。
+2026-12-11、3-3c の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-3c で利用者と認証、2-4a〜2-4c で CI と置く手順を足した。
 
-- 画面のページ：`resources/js/pages/`（Inertia の画面。今は `Welcome.tsx` だけ）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、外枠は `resources/views/app.blade.php`
-- 画面の部品：`resources/js/components/ui/`（shadcn/ui の部品。今はボタンだけ）、`resources/js/lib/`
-- 画面への入口：`routes/web.php`
-- テスト：サーバーの側は `tests/Feature/`（PHPUnit）、画面の側は `tests/js/`（Vitest と React Testing Library）
+### サーバーの側（Laravel）
+
+- 入口：`routes/web.php`（画面への入口）、`routes/console.php`
+- 処理（`app/Http/Controllers/`）
+  - `Auth/`：登録（`RegisterController`）、ログインとログアウト（`LoginController`）、回復コードの画面（`RecoveryCodeController`）、回復コードでの再設定（`PasswordResetController`）、パスワードを変える（`PasswordChangeController`）
+  - `Admin/`：管理者の画面（`AdminController`）、招待コードを作る（`InvitationCodeController`）、仮のパスワードを発行する（`TemporaryPasswordController`）
+  - `DashboardController`：ログインの後の画面
+- ミドルウェア（`app/Http/Middleware/`）：`HandleInertiaRequests`（全部の画面に渡すデータ）、`RequirePasswordChange`（変更の強制の関所。web の組の全部の要求の前に挟み、許す一覧のほかは変える画面へ送る）。登録は `bootstrap/app.php`
+- 入力の確かめ（`app/Http/Requests/Auth/`）：登録・ログイン・再設定・パスワードの変更
+- モデル（`app/Models/`）：`User`、`InvitationCode`
+- 共通の処理（`app/Support/`）
+  - `RandomCode`：小文字の英字と数字で、まだ使われていない値を作る（共有ID・招待コード・回復コード・仮のパスワード）
+  - `RecoveryCode`：回復コードを作る・見せる形に区切る・入力をそろえる・ハッシュにする
+  - `SecretCheck`：照らすときに、ログインID が無いことが、かかる時間から分からないようにする
+  - `FailureLimiter`：ログインと再設定の失敗を数える
+  - `UserSessions`：ほかの端末のログインを切る（保存は呼ぶ側）
+  - `Terminal`：コマンドの入力が端末につながっているかを答える（テストで差し替える）
+- コマンド（`app/Console/Commands/`）：`admin:invitation-code`（`CreateInvitationCode`）、`admin:grant`（`GrantAdmin`）、`admin:reset`（`ResetAdminPassword`）
+- 判定：Gate の「admin」は `app/Providers/AppServiceProvider.php`
+- データベース：`database/migrations/`（users・sessions・cache・jobs・invitation_codes などの表と、3-3c で足した users の `temporary_password_issued_at` の列）
+- 画面の言葉：`lang/ja/`（`auth.php`・`admin.php`・`validation.php`）
+
+### 画面の側（Inertia と React）
+
+- 画面のページ：`resources/js/pages/`（`Welcome`・`Register`・`Login`・`RecoveryCode`・`PasswordReset`・`PasswordChange`・`Dashboard`・`Admin`）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、外枠は `resources/views/app.blade.php`
+- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`）、`resources/js/components/ui/`（shadcn/ui の部品。今はボタンだけ）
+- 画面の小さな処理：`resources/js/lib/`（`clipboard.ts` 写す、`ime.ts` 変換を確定する Enter で送らない、`use-password-visibility.ts` パスワードを見せるか隠すか、`utils.ts`）
+- 型：`resources/js/types/index.ts`（全部の画面に渡すデータの型）
+
+### テスト
+
+- サーバーの側：`tests/Feature/`（PHPUnit）。置く手順のテストは `tests/Feature/Deploy/`
+- 画面の側：`tests/js/`（Vitest と React Testing Library）
+
+### CI と置く手順
+
+- `.github/workflows/ci.yml`：`main` への push と PR で動く。`ci` のジョブ（型・書き方・Larastan・ビルド・テストなど）と `audit` のジョブ（部品の監査。lock のファイルだけを読む）が、同時に動く（3-3c で分けた）
+- `.github/workflows/release.yml`：`r` で始まるタグの push で動き、固まりと sha256 を GitHub の Release に載せる（2-4c）
+- `deploy/release/`：Release のジョブが使う手順（`check-tag.sh` タグの確かめ、`assemble.sh` 置くものだけを写す、`check-bundle.sh` 固める前の確かめ、`pack.sh` 固めて sha256 を作る）
+- `deploy/deploy.sh`：サーバーで人が打つ、置く・戻す手順（サーバーには手で写して置く。上の「置く手順」）
+
+### 手元の環境と設定
+
 - 手元で動かす環境：`compose.yaml`（Sail。PHP 8.5 と MySQL 8.4）。テストは MySQL の `testing` のデータベースで動く（`phpunit.xml`）
 - 設定のファイル：`vite.config.ts`（ビルド）、`vitest.config.ts`（画面の側のテスト）、`tsconfig.json`（型）、`eslint.config.js`・`.prettierrc`（書き方）、`phpstan.neon`（Larastan）、`components.json`（shadcn/ui）
 - 手元の開発でも、Inertia のサーバーの側で画面を描く機能（SSR）は止めている（`.env` の `INERTIA_SSR_ENABLED=false`）。本番で使わないため
