@@ -43,6 +43,9 @@ class AdminController extends Controller
                 'hasRecoveryCode' => $user->recovery_code_hash !== null,
                 'invitationCode' => $user->invitationCode?->code,
                 'createdAt' => $user->created_at?->toDateString(),
+                // 仮のパスワードを発行し、本人がまだ変えていないときだけ、発行の日時（変更待ち）。
+                // アプリの時間帯は UTC なので、時刻つきの形（ISO 8601）で渡し、画面がブラウザの時間帯で見せる
+                'temporaryPasswordIssuedAt' => $user->temporary_password_issued_at?->toIso8601String(),
             ])
             ->all();
 

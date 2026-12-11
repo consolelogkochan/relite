@@ -1,8 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
 
+import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
-import { copyText } from '@/lib/clipboard';
 
 type RecoveryCodeProps = {
     next: { href: string; label: string };
@@ -15,13 +14,6 @@ type RecoveryCodeProps = {
 export default function RecoveryCode({ next }: RecoveryCodeProps) {
     const { flash } = usePage();
     const code = typeof flash.recoveryCode === 'string' ? flash.recoveryCode : null;
-    const [copied, setCopied] = useState<boolean | null>(null);
-
-    const copy = async () => {
-        if (code !== null) {
-            setCopied(await copyText(code));
-        }
-    };
 
     return (
         <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
@@ -40,15 +32,7 @@ export default function RecoveryCode({ next }: RecoveryCodeProps) {
                     <p className="text-sm font-medium text-red-600">
                         この画面を離れると二度と見られません。
                     </p>
-                    <Button type="button" variant="outline" onClick={() => void copy()}>
-                        写す
-                    </Button>
-                    {copied === true && <p className="text-sm">写しました。</p>}
-                    {copied === false && (
-                        <p className="text-sm text-red-600">
-                            写せませんでした。手で控えてください。
-                        </p>
-                    )}
+                    <CopyButton text={code} />
                 </>
             ) : (
                 <p className="text-sm">

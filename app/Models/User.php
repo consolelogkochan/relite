@@ -10,7 +10,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
+/**
+ * 日時の型の変換（casts の datetime）を、静的解析が読み取れずに文字の型とみなすので、型をここに書く
+ *
+ * @property Carbon|null $temporary_password_issued_at 仮のパスワードを発行した日時（空でなければ、変更を強制する印）
+ */
 #[Fillable(['name', 'login_id', 'password'])]
 #[Hidden(['password', 'remember_token', 'recovery_code_hash'])]
 class User extends Authenticatable
@@ -42,6 +48,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'guest_expires_at' => 'datetime',
+            'temporary_password_issued_at' => 'datetime',
         ];
     }
 
@@ -62,6 +69,15 @@ class User extends Authenticatable
     public function isGuest(): bool
     {
         return $this->guest_expires_at !== null;
+    }
+
+    /**
+     * パスワードの変更を強制されているか。管理者が仮のパスワードを発行した日時が入っていれば強制
+     * （列は Fillable に入れず、発行と変更の処理でだけ書く）
+     */
+    public function mustChangePassword(): bool
+    {
+        return $this->temporary_password_issued_at !== null;
     }
 
     /**

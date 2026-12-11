@@ -123,6 +123,7 @@ class AdminPageTest extends TestCase
                         'hasRecoveryCode' => false,
                         'invitationCode' => $code->code,
                         'createdAt' => '2026-11-03',
+                        'temporaryPasswordIssuedAt' => null,
                     ],
                     [
                         'loginId' => 'boss',
@@ -131,6 +132,7 @@ class AdminPageTest extends TestCase
                         'hasRecoveryCode' => true,
                         'invitationCode' => null,
                         'createdAt' => '2026-11-01',
+                        'temporaryPasswordIssuedAt' => null,
                     ],
                 ]));
     }

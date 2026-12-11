@@ -1,8 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
 
+import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
-import { copyText } from '@/lib/clipboard';
 
 type InvitationCodeRow = {
     code: string;
@@ -16,6 +15,8 @@ type UserRow = {
     hasRecoveryCode: boolean;
     invitationCode: string | null;
     createdAt: string | null;
+    /** 仮のパスワードを発行し、本人がまだ変えていないときの発行の日時（ISO 8601）。そうでなければ null */
+    temporaryPasswordIssuedAt: string | null;
 };
 
 type AdminProps = {
@@ -23,13 +24,57 @@ type AdminProps = {
     users: UserRow[];
 };
 
+/** 発行の直後に1回だけ届く仮のパスワード（flash の temporaryPassword） */
+type IssuedTemporaryPassword = {
+    loginId: string;
+    value: string;
+};
+
+function issuedTemporaryPassword(value: unknown): IssuedTemporaryPassword | null {
+    if (typeof value !== 'object' || value === null) {
+        return null;
+    }
+
+    const { loginId, value: password } = value as Record<string, unknown>;
+
+    return typeof loginId === 'string' && typeof password === 'string'
+        ? { loginId, value: password }
+        : null;
+}
+
+/** 発行の日時を、ブラウザの時間帯で「2026-12-08 14:30」の形にする */
+function formatIssuedAt(iso: string): string {
+    const date = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /**
- * 管理者の画面。招待コードを作る・写すことと、利用者の一覧（ゲストを除く）を1つの画面にする
+ * 管理者の画面。招待コードを作る・写すことと、利用者の一覧（ゲストを除く）と、仮のパスワードの発行を1つの画面にする
  */
 export default function Admin({ invitationCodes, users }: AdminProps) {
     const { flash } = usePage();
     const status = typeof flash.status === 'string' ? flash.status : null;
-    const { post, processing } = useForm({});
+    const issued = issuedTemporaryPassword(flash.temporaryPassword);
+    const invitationForm = useForm({});
+    const temporaryPasswordForm = useForm({});
+
+    const issueTemporaryPassword = (loginId: string) => {
+        // 確かめの1問（見た目の決まりを作るまでは、ブラウザの確かめの画面を使う）
+        if (
+            !window.confirm(
+                `${loginId} さんに仮のパスワードを出しますか？\n今のパスワードと回復コードは使えなくなり、${loginId} さんの全部の端末のログインが切れます。`,
+            )
+        ) {
+            return;
+        }
+
+        temporaryPasswordForm.post(
+            `/admin/users/${encodeURIComponent(loginId)}/temporary-password`,
+            { preserveScroll: true },
+        );
+    };
 
     return (
         <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-8 px-4 py-8">
@@ -45,8 +90,8 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                 <div>
                     <Button
                         type="button"
-                        disabled={processing}
-                        onClick={() => post('/admin/invitation-codes')}
+                        disabled={invitationForm.processing}
+                        onClick={() => invitationForm.post('/admin/invitation-codes')}
                     >
                         招待コードを作る
                     </Button>
@@ -57,7 +102,11 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                 ) : (
                     <ul className="flex flex-col gap-2">
                         {invitationCodes.map((row) => (
-                            <InvitationCodeItem key={row.code} row={row} />
+                            <li key={row.code} className="flex flex-wrap items-center gap-3">
+                                <span className="font-mono">{row.code}</span>
+                                <span className="text-sm">{row.createdAt ?? ''}</span>
+                                <CopyButton text={row.code} />
+                            </li>
                         ))}
                     </ul>
                 )}
@@ -65,6 +114,20 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
 
             <section className="flex flex-col gap-4">
                 <h2 className="text-lg font-semibold">利用者</h2>
+                {issued !== null && (
+                    <div className="flex flex-col gap-2 rounded-md border p-3">
+                        <p className="text-sm">{issued.loginId} さんの仮のパスワード</p>
+                        <p className="font-mono text-lg" aria-label="仮のパスワード">
+                            {issued.value}
+                        </p>
+                        <div>
+                            <CopyButton text={issued.value} />
+                        </div>
+                        <p className="text-sm font-medium text-red-600">
+                            この値は二度と表示されません。前から本人と結びついている連絡の道で、その場で本人に渡し、すぐに変えてもらってください。
+                        </p>
+                    </div>
+                )}
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                         <thead>
@@ -75,6 +138,7 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                                 <th className="px-2 py-1">回復コード</th>
                                 <th className="px-2 py-1">使った招待コード</th>
                                 <th className="px-2 py-1">登録日</th>
+                                <th className="px-2 py-1">パスワード</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -90,6 +154,27 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                                         {user.invitationCode ?? '-'}
                                     </td>
                                     <td className="px-2 py-1">{user.createdAt ?? '-'}</td>
+                                    <td className="px-2 py-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span>
+                                                {user.temporaryPasswordIssuedAt !== null
+                                                    ? `変更待ち（${formatIssuedAt(user.temporaryPasswordIssuedAt)}）`
+                                                    : '-'}
+                                            </span>
+                                            {!user.isAdmin && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    disabled={temporaryPasswordForm.processing}
+                                                    onClick={() =>
+                                                        issueTemporaryPassword(user.loginId)
+                                                    }
+                                                >
+                                                    仮のパスワードを出す
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -97,27 +182,5 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                 </div>
             </section>
         </main>
-    );
-}
-
-function InvitationCodeItem({ row }: { row: InvitationCodeRow }) {
-    const [copied, setCopied] = useState<boolean | null>(null);
-
-    const copy = async () => {
-        setCopied(await copyText(row.code));
-    };
-
-    return (
-        <li className="flex flex-wrap items-center gap-3">
-            <span className="font-mono">{row.code}</span>
-            <span className="text-sm">{row.createdAt ?? ''}</span>
-            <Button type="button" variant="outline" onClick={() => void copy()}>
-                写す
-            </Button>
-            {copied === true && <span className="text-sm">写しました。</span>}
-            {copied === false && (
-                <span className="text-sm text-red-600">写せませんでした。手で控えてください。</span>
-            )}
-        </li>
     );
 }
