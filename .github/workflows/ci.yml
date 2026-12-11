@@ -7,6 +7,35 @@ on:
         branches: [main]
 
 jobs:
+    # 監査。ci のジョブと並んで動く（needs を付けない）。
+    # 部品は入れずに、lock のファイル（composer.lock・package-lock.json）だけで調べる。
+    # 届け出が新しく出て監査が落ちても、ci のジョブ（検査・ビルド・テスト）は止まらない
+    audit:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.5'
+                  coverage: none
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+
+            # 監査。本番に載る npm の部品は high 以上、開発の部品を含む全部は critical 以上で落とす。
+            # composer audit は、vendor が無いと --locked が要る（無いと「composer install を先に」で落ちる）
+            - run: composer audit --locked
+
+            - run: npm audit --omit=dev --audit-level=high
+
+            - run: npm audit --audit-level=critical
+
     ci:
         runs-on: ubuntu-latest
         timeout-minutes: 15
@@ -69,13 +98,6 @@ jobs:
             - run: composer lint:check
 
             - run: composer analyse
-
-            # 監査。本番に載る npm の部品は high 以上、開発の部品を含む全部は critical 以上で落とす
-            - run: composer audit
-
-            - run: npm audit --omit=dev --audit-level=high
-
-            - run: npm audit --audit-level=critical
 
             # ビルド
             - run: npm run build
