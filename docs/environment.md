@@ -15,9 +15,9 @@
 - 使う技術（決めた。コードはまだ無い）：Laravel 13、Inertia（v3）、React 19、TypeScript、Tailwind CSS 4、shadcn/ui。本番のデータベースは MySQL 8.4。外の AI の入口のログインは Sanctum のトークン
 - 使う技術の出典と理由は `docs/decisions.md` の「2-2 技術の選定」の項
 
-## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c で直した）
+## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a で直した）
 
-置いている版は `r20261211-1`（コミット `810ae3b`。2026-12-11）。サーバーにある版は `r20261205-1`・`r20261206-1`・`r20261211-1` の3つ。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
+置いている版は `r20261216-1`（コミット `bcde9e8`。2026-12-16）。サーバーにある版は、`r20261206-1`・`r20261211-1`・`r20261216-1` の3つの見込み（置く手順は今の版を含めて3つを残し、古い版を消す。置いた後に版の並びは見ていない）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
 
 ### サーバーの並び
 
@@ -121,7 +121,7 @@
 
 ## コードの構成
 
-2026-12-11、3-3c の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-3c で利用者と認証、2-4a〜2-4c で CI と置く手順を足した。
+2026-12-16、3-4a の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4a で利用者と認証とプロフィール、2-4a〜2-4c で CI と置く手順を足した。
 
 ### サーバーの側（Laravel）
 
@@ -130,25 +130,27 @@
   - `Auth/`：登録（`RegisterController`）、ログインとログアウト（`LoginController`）、回復コードの画面（`RecoveryCodeController`）、回復コードでの再設定（`PasswordResetController`）、パスワードを変える（`PasswordChangeController`）
   - `Admin/`：管理者の画面（`AdminController`）、招待コードを作る（`InvitationCodeController`）、仮のパスワードを発行する（`TemporaryPasswordController`）
   - `DashboardController`：ログインの後の画面
+  - `ProfileController`：プロフィールの画面、表示の名前を変える、共有ID を作り直す（3-4a）
 - ミドルウェア（`app/Http/Middleware/`）：`HandleInertiaRequests`（全部の画面に渡すデータ）、`RequirePasswordChange`（変更の強制の関所。web の組の全部の要求の前に挟み、許す一覧のほかは変える画面へ送る）。登録は `bootstrap/app.php`
-- 入力の確かめ（`app/Http/Requests/Auth/`）：登録・ログイン・再設定・パスワードの変更
+- 入力の確かめ（`app/Http/Requests/Auth/`）：登録・ログイン・再設定・パスワードの変更（強制とふだん。ふだんは今のパスワードを照らす）。`app/Http/Requests/Profile/`：表示の名前の変更
+- 入力の規則（`app/Rules/`。3-4a）：`PasswordPolicy`（パスワードの決まり。8〜72文字と使える文字。`AppServiceProvider` の `Password::defaults()` で、登録・再設定・変更の3か所に効かせる）、`PasswordCharacters`（空白を除く半角の英数字と記号だけ）、`DisplayName`（表示の名前。1〜50文字。登録とプロフィールで使う）
 - モデル（`app/Models/`）：`User`、`InvitationCode`
 - 共通の処理（`app/Support/`）
   - `RandomCode`：小文字の英字と数字で、まだ使われていない値を作る（共有ID・招待コード・回復コード・仮のパスワード）
   - `RecoveryCode`：回復コードを作る・見せる形に区切る・入力をそろえる・ハッシュにする
   - `SecretCheck`：照らすときに、ログインID が無いことが、かかる時間から分からないようにする
-  - `FailureLimiter`：ログインと再設定の失敗を数える
+  - `FailureLimiter`：ログイン・再設定・ふだんのパスワードの変更（今のパスワード）の失敗を数える。「ログインID｜IP」で5回、「IP だけ」で20回、最初の失敗から15分で戻る。回復コードでの再設定が済んだら、同じ IP のログインの数え（「ログインID｜IP」）を消す（3-4a）
   - `UserSessions`：ほかの端末のログインを切る（保存は呼ぶ側）
   - `Terminal`：コマンドの入力が端末につながっているかを答える（テストで差し替える）
 - コマンド（`app/Console/Commands/`）：`admin:invitation-code`（`CreateInvitationCode`）、`admin:grant`（`GrantAdmin`）、`admin:reset`（`ResetAdminPassword`）
-- 判定：Gate の「admin」は `app/Providers/AppServiceProvider.php`
+- 判定：Gate の「admin」は `app/Providers/AppServiceProvider.php`（パスワードの決まりの登録も同じファイル）
 - データベース：`database/migrations/`（users・sessions・cache・jobs・invitation_codes などの表と、3-3c で足した users の `temporary_password_issued_at` の列）
-- 画面の言葉：`lang/ja/`（`auth.php`・`admin.php`・`validation.php`）
+- 画面の言葉：`lang/ja/`（`auth.php`・`admin.php`・`profile.php`・`validation.php`）
 
 ### 画面の側（Inertia と React）
 
-- 画面のページ：`resources/js/pages/`（`Welcome`・`Register`・`Login`・`RecoveryCode`・`PasswordReset`・`PasswordChange`・`Dashboard`・`Admin`）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、外枠は `resources/views/app.blade.php`
-- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`）、`resources/js/components/ui/`（shadcn/ui の部品。今はボタンだけ）
+- 画面のページ：`resources/js/pages/`（`Welcome`・`Register`・`Login`・`RecoveryCode`・`PasswordReset`・`PasswordChange`・`Dashboard`・`Profile`・`Admin`）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、外枠は `resources/views/app.blade.php`
+- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 保存の知らせ（押すたびに出し直し、約5秒で消す））、`resources/js/components/ui/`（shadcn/ui の部品。今はボタンだけ）
 - 画面の小さな処理：`resources/js/lib/`（`clipboard.ts` 写す、`ime.ts` 変換を確定する Enter で送らない、`use-password-visibility.ts` パスワードを見せるか隠すか、`utils.ts`）
 - 型：`resources/js/types/index.ts`（全部の画面に渡すデータの型）
 
