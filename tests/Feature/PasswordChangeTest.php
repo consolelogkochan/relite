@@ -210,18 +210,19 @@ class PasswordChangeTest extends TestCase
         $this->get('/')->assertOk();
     }
 
-    // 3-3c の一覧の16
+    /**
+     * 3-3c の一覧の16。変える画面は、印の無い人をダッシュボードへ送る。
+     * 処理は 3-4a から、印の無い人のふだんの変更も受ける（今のパスワードが要る。詳しくは ProfileTest）
+     */
     public function test_users_without_the_mark_are_sent_to_the_dashboard_and_nothing_changes(): void
     {
         $user = User::factory()->withRecoveryCode('abcd1234efgh5678')->create(['password' => 'old-password']);
         $before = $this->stored($user);
 
         $this->actingAs($user)->get('/password/change')->assertRedirect('/dashboard');
-        $this->actingAs($user)->put('/password/change', $this->input())->assertRedirect('/dashboard');
-        // 規則に合わない入力でも、誤りの文を返さずにダッシュボードへ
-        $this->actingAs($user)->put('/password/change', $this->input(['password' => 'short']))
-            ->assertRedirect('/dashboard')
-            ->assertSessionHasNoErrors();
+        // 強制のときの形（今のパスワードを送らない）では変わらない
+        $this->actingAs($user)->put('/password/change', $this->input())
+            ->assertSessionHasErrors(['current_password' => '今のパスワードを入れてください。']);
 
         $this->assertSame($before, $this->stored($user));
         $this->assertAuthenticatedAs($user);

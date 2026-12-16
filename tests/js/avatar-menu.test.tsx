@@ -1,0 +1,160 @@
+import * as inertia from '@inertiajs/react';
+import { router } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+
+import Dashboard from '@/pages/Dashboard';
+
+const page = vi.hoisted(() => ({ name: '太郎' }));
+
+// usePage だけを差し替える（Link と router は本物。移る・送ると router.visit が呼ばれる）
+vi.mock('@inertiajs/react', async (importOriginal) => {
+    const actual = await importOriginal<typeof inertia>();
+
+    return {
+        ...actual,
+        usePage: () => ({ flash: {}, props: { auth: { user: { name: page.name } } } }),
+    };
+});
+
+beforeAll(() => {
+    // jsdom に無いもの（メニューの位置を決める部品が使う）
+    globalThis.ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    } as unknown as typeof ResizeObserver;
+});
+
+afterEach(() => {
+    cleanup();
+    page.name = '太郎';
+    vi.restoreAllMocks();
+});
+
+function trigger() {
+    return screen.getByRole('button', { name: 'アカウントのメニュー' });
+}
+
+/** キーボードだけで開く（ボタンに移って Enter） */
+function openWithKeyboard() {
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: 'Enter' });
+}
+
+// 一覧の1・3・22
+test('ダッシュボードの器は、表示の名前の頭の1文字を入れたボタンで、押すとメニューが開く', () => {
+    render(<Dashboard />);
+
+    expect(trigger().textContent).toBe('太');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    fireEvent.pointerDown(trigger(), { button: 0, ctrlKey: false });
+
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'プロフィール',
+        'ログアウト',
+    ]);
+    cleanup();
+
+    // 名前が変われば、頭の文字も変わる
+    page.name = '花子';
+    render(<Dashboard />);
+    expect(trigger().textContent).toBe('花');
+});
+
+// 一覧の22
+test('メニューのプロフィールを選ぶと、プロフィールの画面へ移る', () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    render(<Dashboard />);
+    openWithKeyboard();
+
+    const profile = screen.getByRole('menuitem', { name: 'プロフィール' });
+    expect(profile.getAttribute('href')).toBe('/profile');
+    fireEvent.click(profile);
+
+    expect(visit).toHaveBeenCalledTimes(1);
+    expect(String(visit.mock.calls[0]?.[0])).toContain('/profile');
+});
+
+// 一覧の23（画面の側）
+test('管理者の画面の項目は、値が届いたときだけ出る', () => {
+    render(<Dashboard canOpenAdmin />);
+    openWithKeyboard();
+    expect(screen.getByRole('menuitem', { name: '管理者の画面' }).getAttribute('href')).toBe(
+        '/admin',
+    );
+    cleanup();
+
+    render(<Dashboard />);
+    openWithKeyboard();
+    expect(screen.queryByRole('menuitem', { name: '管理者の画面' })).toBeNull();
+});
+
+// 一覧の22（別に置いていたログアウトと管理者の画面のリンクは、メニューへ移した）
+test('メニューを開く前の画面には、ログアウトと管理者の画面の入口が無い', () => {
+    render(<Dashboard canOpenAdmin />);
+
+    expect(screen.queryByRole('button', { name: 'ログアウト' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '管理者の画面' })).toBeNull();
+    expect(screen.getByText('太郎')).toBeTruthy();
+});
+
+// 一覧の24
+test('メニューは、キーボードだけで開いて項目に移れ、Escape で閉じてボタンに戻る', async () => {
+    render(<Dashboard />);
+    openWithKeyboard();
+
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
+    // 開くと最初の項目に移る
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'プロフィール' }));
+    // 矢印のキーで次の項目へ（部品は次の時刻に移す）
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' });
+    await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'ログアウト' })),
+    );
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    // 閉じた後、ボタンに戻る（部品は閉じ終えてから戻す）
+    await waitFor(() => expect(document.activeElement).toBe(trigger()));
+});
+
+// 一覧の24
+test('メニューの外を押すと閉じる', async () => {
+    render(
+        <>
+            <Dashboard />
+            <p>外</p>
+        </>,
+    );
+    openWithKeyboard();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    // 部品は、開いた次の時刻から外を押したかを見はじめる
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    fireEvent.pointerDown(screen.getByText('外'));
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+});
+
+// 一覧の25（画面の側）
+test('メニューのログアウトを選ぶと、POST /logout を送る', () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    render(<Dashboard />);
+    openWithKeyboard();
+
+    const logout = screen.getByRole('menuitem', { name: 'ログアウト' });
+    logout.focus();
+    fireEvent.keyDown(logout, { key: 'Enter' });
+
+    expect(visit).toHaveBeenCalledTimes(1);
+    expect(visit.mock.calls[0]?.[0]).toBe('/logout');
+    expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'post' });
+});

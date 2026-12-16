@@ -30,6 +30,7 @@ return [
         'name' => '表示の名前',
         'login_id' => 'ログインID',
         'password' => 'パスワード',
+        'current_password' => '今のパスワード',
         'invitation_code' => '招待コード',
         'recovery_code' => '回復コード',
         'remember' => 'ログインしたままにする',

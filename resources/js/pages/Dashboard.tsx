@@ -1,6 +1,6 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 
-import { Button } from '@/components/ui/button';
+import { AvatarMenu } from '@/components/avatar-menu';
 import type { SharedProps } from '@/types';
 
 type DashboardProps = {
@@ -17,20 +17,9 @@ export default function Dashboard({ canOpenAdmin = false }: DashboardProps) {
                 <h1 className="text-2xl font-semibold">ReLite</h1>
                 <div className="flex items-center gap-3">
                     <span className="text-sm">{auth.user?.name}</span>
-                    <Button asChild variant="outline">
-                        <Link href="/logout" method="post" as="button">
-                            ログアウト
-                        </Link>
-                    </Button>
+                    <AvatarMenu name={auth.user?.name ?? ''} canOpenAdmin={canOpenAdmin} />
                 </div>
             </header>
-            {canOpenAdmin && (
-                <nav>
-                    <Link href="/admin" className="text-sm underline">
-                        管理者の画面
-                    </Link>
-                </nav>
-            )}
         </main>
     );
 }

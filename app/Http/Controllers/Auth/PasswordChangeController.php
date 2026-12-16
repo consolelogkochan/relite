@@ -16,9 +16,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * パスワードを変える画面と処理。今は、仮のパスワードの印が立っている人だけが使う
- * （ふだんの変更の入口は、プロフィールの画面を作るときに開く）。
- * 印が立っている間は、今のパスワードを尋ねない（直前に仮のパスワードでログインしていて、関所がほかの画面を閉じているため）。
+ * パスワードを変える画面と処理。
+ * - 画面（edit）は、仮のパスワードの印が立っている人だけが使う（強制のとき。印の無い人はダッシュボードへ）
+ * - 処理（update）は、強制のときと、プロフィールの画面からのふだんの変更の両方が使う。
+ *   どちらかは PasswordChangeRequest が印で決め、今のパスワードを尋ねるかもそこで分ける。変えた後の流れは同じ
  * 回復コードは、パスワードの変更といつも連動して作り直す
  */
 class PasswordChangeController extends Controller
@@ -29,7 +30,11 @@ class PasswordChangeController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return Inertia::render('PasswordChange');
+        // 変える部品に、今のパスワードの欄を出すか。ここまで来るのは印が立っている人だけ（強制のとき）なので、いつも出さない。
+        // 欄を出さなくても今のパスワードを飛ばせないのは、要求の側（PasswordChangeRequest）が印で決めるため
+        return Inertia::render('PasswordChange', [
+            'requiresCurrentPassword' => false,
+        ]);
     }
 
     /**
@@ -42,8 +47,8 @@ class PasswordChangeController extends Controller
     {
         $user = $request->user();
 
-        if (! $user instanceof User || ! $user->mustChangePassword()) {
-            return redirect()->route('dashboard');
+        if (! $user instanceof User) {
+            return redirect()->route('login');
         }
 
         // そのままの値はこの変数の中にあるだけで、保存するのはハッシュだけ（トランザクションの中）

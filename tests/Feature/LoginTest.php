@@ -92,7 +92,7 @@ class LoginTest extends TestCase
         $errors = session('errors');
         $this->assertInstanceOf(ViewErrorBag::class, $errors);
         $error = $errors->first('login_id');
-        $this->assertMatchesRegularExpression('/\Aログインの失敗が続きました。\d+秒後にもう一度お試しください。\z/u', $error);
+        $this->assertMatchesRegularExpression('/\Aログインの失敗が続きました。15分後にもう一度お試しください。\z/u', $error);
         $this->assertGuest();
     }
 

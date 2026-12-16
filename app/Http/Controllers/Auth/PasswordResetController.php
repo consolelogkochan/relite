@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\PasswordResetRequest;
+use App\Support\FailureLimiter;
 use App\Support\RecoveryCode;
 use App\Support\UserSessions;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,8 @@ class PasswordResetController extends Controller
 
     /**
      * 合えば、パスワードを書き換え、ほかの端末のログインを切り、新しい回復コードを作る。
-     * 古い回復コードは、ハッシュを置き換えるので使えなくなる。自動ではログインさせない
+     * 古い回復コードは、ハッシュを置き換えるので使えなくなる。自動ではログインさせない。
+     * 済んだら、同じ IP のログインの数え（「ログインID｜IP」）を消す
      *
      * @throws ValidationException
      */
@@ -42,6 +44,14 @@ class PasswordResetController extends Controller
             UserSessions::endAll($user);
             $user->save();
         });
+
+        // ログインで間違えて止められていても、新しいパスワードですぐ入れるようにする。回復コードが合ったことで
+        // 本人と確かめられたので、ログインの数えを残しても守りにならない。再設定したのと同じ所から入るので、
+        // 同じ IP の数えを消せば足りる。消すのは「ログインID｜IP」だけで、「IP だけ」は残す（FailureLimiter::clear()）。
+        // 名前とキーはログインの数え（App\Http\Requests\Auth\LoginRequest::limiter()）と同じ形にする。
+        // ここまで来るのは、規則の確かめ・回復コードの照合・トランザクションが全部通ったときだけ（失敗なら消さない）。
+        // 管理者の仮のパスワードの発行では、本人の IP が分からないので消さない
+        (new FailureLimiter('login', $user->login_id, (string) $request->ip()))->clear();
 
         Inertia::flash('recoveryCode', RecoveryCode::format($recoveryCode));
 

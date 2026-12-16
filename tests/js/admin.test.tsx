@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, test, vi } from 'vitest';
 
 import Admin from '@/pages/Admin';
-import Dashboard from '@/pages/Dashboard';
 
 const page = vi.hoisted(() => ({
     flash: {} as Record<string, unknown>,
@@ -40,16 +39,6 @@ function userRow(override: Partial<UserRow> = {}): UserRow {
         ...override,
     };
 }
-
-// 一覧の12（画面の側）
-test('ログインの後の画面は、値が届いたときだけ管理者の画面へのリンクを出す', () => {
-    render(<Dashboard canOpenAdmin />);
-    expect(screen.getByRole('link', { name: '管理者の画面' }).getAttribute('href')).toBe('/admin');
-    cleanup();
-
-    render(<Dashboard />);
-    expect(screen.queryByRole('link', { name: '管理者の画面' })).toBeNull();
-});
 
 // 一覧の17
 test('管理者の画面に、ログインの後の画面へ戻る入口がある', () => {

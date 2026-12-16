@@ -193,7 +193,7 @@ class PasswordResetTest extends TestCase
 
         $this->post('/password/reset', $this->input())->assertSessionHasErrors('login_id');
         $this->assertMatchesRegularExpression(
-            '/\A再設定の失敗が続きました。\d+秒後にもう一度お試しください。\z/u',
+            '/\A再設定の失敗が続きました。15分後にもう一度お試しください。\z/u',
             $this->firstError('login_id'),
         );
         $this->assertTrue(Hash::check('old-password', (string) $user->fresh()?->password));

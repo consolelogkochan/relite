@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RecoveryCodeController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,10 +35,16 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
-    // パスワードを変える画面と処理。今は仮のパスワードの印が立っている人だけが使う（印の無い人はダッシュボードへ）。
+    // パスワードを変える画面と処理。画面は、仮のパスワードの印が立っている人だけが使う（印の無い人はダッシュボードへ）。
+    // 処理は、強制のときと、プロフィールの画面からのふだんの変更の両方が使う（どちらかは要求の側が印で決める）。
     // 印が立っている間に通す入口の一覧は、App\Http\Middleware\RequirePasswordChange
     Route::get('/password/change', [PasswordChangeController::class, 'edit'])->name('password.change');
     Route::put('/password/change', [PasswordChangeController::class, 'update'])->name('password.change.update');
+
+    // プロフィールの画面。印が立っている人は、関所が変える画面へ送る（許す一覧には入れない）
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
+    Route::put('/profile/name', [ProfileController::class, 'updateName'])->name('profile.name.update');
+    Route::post('/profile/share-id', [ProfileController::class, 'regenerateShareId'])->name('profile.share-id.regenerate');
 });
 
 // 管理者だけが入れる入口。ログインしていない人はログインの画面へ（auth）、管理者でない人は 403（can:admin。判定は AppServiceProvider の Gate）
