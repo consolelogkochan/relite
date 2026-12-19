@@ -15,9 +15,9 @@
 - 使う技術（決めた。コードはまだ無い）：Laravel 13、Inertia（v3）、React 19、TypeScript、Tailwind CSS 4、shadcn/ui。本番のデータベースは MySQL 8.4。外の AI の入口のログインは Sanctum のトークン
 - 使う技術の出典と理由は `docs/decisions.md` の「2-2 技術の選定」の項
 
-## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a で直した）
+## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b で直した）
 
-置いている版は `r20261216-1`（コミット `bcde9e8`。2026-12-16）。サーバーにある版は、`r20261206-1`・`r20261211-1`・`r20261216-1` の3つの見込み（置く手順は今の版を含めて3つを残し、古い版を消す。置いた後に版の並びは見ていない）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
+置いている版は `r20261219-1`（コミット `14e724d`。2026-12-19）。サーバーにある版は、`r20261211-1`・`r20261216-1`・`r20261219-1` の3つ（2026-12-19、置いた後に `ls ~/relite/releases` で見た。置く手順は今の版を含めて3つを残し、古い版を消す）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
 
 ### サーバーの並び
 
@@ -70,6 +70,8 @@
 - 作業用の鍵でつなぐ。接続ポートは公式の頁にある専用の番号
 - `authorized_keys` の行の頭の `restrict`・`command=` は効かない（2026-12-01 実測。付けた鍵でも、送ったコマンドが動いた）。CI はサーバーの鍵を持たない（2-4c。サーバーが Release から取りに行く形）
 - **`admin:reset` を実際に使うときは、今も `ssh -t` を付ける**（端末が要るため）。付け忘れても、今の版は尋ねずに止まる：「端末が割り当てられていません。ssh に -t を付けて動かしてください。」「何も変えていません。」で終了コード 1（2026-12-06 実測。直しは `719386c`）
+- **`admin:delete-user`（利用者を1人消す。3-4b）も `ssh -t` を付ける**（ログインID の打ち直しを尋ねるため）。サーバーで `cd ~/relite/current` の後に `php8.5 artisan admin:delete-user <ログインID>` と打つ。消す前に出すのは、相手のログインID と登録日（UTC の日付）だけで、表示の名前は出さない（名前は管理者の画面で、打つ前に見る）。ログインID をもう一度打って一致したときだけ消す。管理者は消せない。付け忘れると、尋ねずに止まる：「端末が割り当てられていません。ssh に -t を付けて動かしてください。」「何も消していません。」（2026-12-19、本番で見た）
+- SSH で `client_global_hostkeys_prove_confirm: server gave bad signature for RSA key 0: incorrect signature` が出ることがある。手元の OpenSSH が、サーバーの持つほかの鍵の証明を確かめる段で出す知らせで、つなぐ先の確かめ（`known_hosts` の鍵）とは別の段。出ても、つなぐことはできた（2026-12-19。推測：対話AI。原因は確かめていない）
 
 ### サーバーで使えるコマンドの注意（2026-12-02）
 
@@ -121,7 +123,7 @@
 
 ## コードの構成
 
-2026-12-16、3-4a の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4a で利用者と認証とプロフィール、2-4a〜2-4c で CI と置く手順を足した。
+2026-12-19、3-4b の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順を足した。
 
 ### サーバーの側（Laravel）
 
@@ -142,7 +144,9 @@
   - `FailureLimiter`：ログイン・再設定・ふだんのパスワードの変更（今のパスワード）の失敗を数える。「ログインID｜IP」で5回、「IP だけ」で20回、最初の失敗から15分で戻る。回復コードでの再設定が済んだら、同じ IP のログインの数え（「ログインID｜IP」）を消す（3-4a）
   - `UserSessions`：ほかの端末のログインを切る（保存は呼ぶ側）
   - `Terminal`：コマンドの入力が端末につながっているかを答える（テストで差し替える）
-- コマンド（`app/Console/Commands/`）：`admin:invitation-code`（`CreateInvitationCode`）、`admin:grant`（`GrantAdmin`）、`admin:reset`（`ResetAdminPassword`）
+  - `UserDeletion`：利用者を1人消す（3-4b）。1つのトランザクションで、その人のセッション → 使った招待コード → users の行の順に消す。管理者は、鍵を掛けて読み直した行で見て断る（`AdminCannotBeDeleted` を投げる）
+  - `AdminCannotBeDeleted`：管理者を消そうとしたときの例外
+- コマンド（`app/Console/Commands/`）：`admin:invitation-code`（`CreateInvitationCode`）、`admin:grant`（`GrantAdmin`）、`admin:reset`（`ResetAdminPassword`）、`admin:delete-user`（`DeleteUser`。3-4b）
 - 判定：Gate の「admin」は `app/Providers/AppServiceProvider.php`（パスワードの決まりの登録も同じファイル）
 - データベース：`database/migrations/`（users・sessions・cache・jobs・invitation_codes などの表と、3-3c で足した users の `temporary_password_issued_at` の列）
 - 画面の言葉：`lang/ja/`（`auth.php`・`admin.php`・`profile.php`・`validation.php`）
