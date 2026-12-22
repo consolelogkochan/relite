@@ -43,6 +43,9 @@ class HandleInertiaRequests extends Middleware
                     'name' => $request->user()->name,
                 ],
             ],
+            // 管理者の画面の項目（ログインの後の外枠のメニュー）を出すか。入口と同じ Gate の判定で決め、
+            // 管理者にだけキーを足す（管理者でない人とログインしていない人には、キーそのものを渡さない）
+            ...($request->user()?->can('admin') === true ? ['canOpenAdmin' => true] : []),
         ];
     }
 }

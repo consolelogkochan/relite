@@ -20,7 +20,7 @@ export function PasswordField({ id, label, error, ...input }: PasswordFieldProps
 
     return (
         <div className="flex flex-col gap-1">
-            <label htmlFor={id} className="text-sm font-medium">
+            <label htmlFor={id} className="text-sm font-medium text-label">
                 {label}
             </label>
             <div className="relative">
@@ -28,7 +28,7 @@ export function PasswordField({ id, label, error, ...input }: PasswordFieldProps
                     id={id}
                     name={id}
                     type={visible ? 'text' : 'password'}
-                    className="w-full rounded-md border px-3 py-2 pr-10"
+                    className="w-full h-10 rounded-lg border border-input bg-card px-3 text-sm aria-invalid:border-destructive pr-10"
                     aria-invalid={error !== undefined}
                     {...input}
                 />
@@ -37,7 +37,7 @@ export function PasswordField({ id, label, error, ...input }: PasswordFieldProps
                     onClick={toggle}
                     aria-label={visible ? 'パスワードを隠す' : 'パスワードを表示'}
                     aria-controls={id}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 rounded-r-lg text-muted-foreground"
                 >
                     {visible ? (
                         <Eye aria-hidden="true" data-icon="eye" className="size-4" />
@@ -46,7 +46,7 @@ export function PasswordField({ id, label, error, ...input }: PasswordFieldProps
                     )}
                 </button>
             </div>
-            {error !== undefined && <p className="text-sm text-red-600">{error}</p>}
+            {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
         </div>
     );
 }

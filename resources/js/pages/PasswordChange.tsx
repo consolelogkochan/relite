@@ -13,18 +13,23 @@ type PasswordChangeProps = {
  */
 export default function PasswordChange({ requiresCurrentPassword = false }: PasswordChangeProps) {
     return (
-        <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
-            <h1 className="text-2xl font-semibold">パスワードの変更</h1>
-            <p className="text-sm">
+        <>
+            <h1 className="text-panel-title font-bold">パスワードの変更</h1>
+            <p className="text-sm text-muted-foreground">
                 仮のパスワードでログインしました。新しいパスワードを決めるまで、ほかの画面は使えません。
                 変えると、回復コードを新しく作り直して1回だけ見せます。その後、新しいパスワードでログインし直してください。
             </p>
             <PasswordChangeForm requiresCurrentPassword={requiresCurrentPassword} />
             <p className="text-sm">
-                <Link href="/logout" method="post" as="button" className="underline">
+                <Link
+                    href="/logout"
+                    method="post"
+                    as="button"
+                    className="text-link underline hover:text-link-hover"
+                >
                     ログアウト
                 </Link>
             </p>
-        </main>
+        </>
     );
 }

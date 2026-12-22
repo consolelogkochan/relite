@@ -3,9 +3,10 @@ import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import Dashboard from '@/pages/Dashboard';
+import { AuthenticatedLayout } from '@/layouts';
+import DashboardPage from '@/pages/Dashboard';
 
-const page = vi.hoisted(() => ({ name: '太郎' }));
+const page = vi.hoisted(() => ({ name: '太郎', canOpenAdmin: false }));
 
 // usePage だけを差し替える（Link と router は本物。移る・送ると router.visit が呼ばれる）
 vi.mock('@inertiajs/react', async (importOriginal) => {
@@ -13,7 +14,14 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 
     return {
         ...actual,
-        usePage: () => ({ flash: {}, props: { auth: { user: { name: page.name } } } }),
+        usePage: () => ({
+            flash: {},
+            props: {
+                auth: { user: { name: page.name } },
+                // サーバーは管理者にだけキーを足す（管理者でない人にはキーが無い）
+                ...(page.canOpenAdmin ? { canOpenAdmin: true } : {}),
+            },
+        }),
     };
 });
 
@@ -29,8 +37,18 @@ beforeAll(() => {
 afterEach(() => {
     cleanup();
     page.name = '太郎';
+    page.canOpenAdmin = false;
     vi.restoreAllMocks();
 });
+
+/** 3-5a から、メニューはログインの後の外枠のヘッダーに置く。ダッシュボードを外枠に入れて描く */
+function Dashboard() {
+    return (
+        <AuthenticatedLayout>
+            <DashboardPage />
+        </AuthenticatedLayout>
+    );
+}
 
 function trigger() {
     return screen.getByRole('button', { name: 'アカウントのメニュー' });
@@ -82,13 +100,15 @@ test('メニューのプロフィールを選ぶと、プロフィールの画�
 
 // 一覧の23（画面の側）
 test('管理者の画面の項目は、値が届いたときだけ出る', () => {
-    render(<Dashboard canOpenAdmin />);
+    page.canOpenAdmin = true;
+    render(<Dashboard />);
     openWithKeyboard();
     expect(screen.getByRole('menuitem', { name: '管理者の画面' }).getAttribute('href')).toBe(
         '/admin',
     );
     cleanup();
 
+    page.canOpenAdmin = false;
     render(<Dashboard />);
     openWithKeyboard();
     expect(screen.queryByRole('menuitem', { name: '管理者の画面' })).toBeNull();
@@ -96,7 +116,8 @@ test('管理者の画面の項目は、値が届いたときだけ出る', () =>
 
 // 一覧の22（別に置いていたログアウトと管理者の画面のリンクは、メニューへ移した）
 test('メニューを開く前の画面には、ログアウトと管理者の画面の入口が無い', () => {
-    render(<Dashboard canOpenAdmin />);
+    page.canOpenAdmin = true;
+    render(<Dashboard />);
 
     expect(screen.queryByRole('button', { name: 'ログアウト' })).toBeNull();
     expect(screen.queryByRole('link', { name: '管理者の画面' })).toBeNull();

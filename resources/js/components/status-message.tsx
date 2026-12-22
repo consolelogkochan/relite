@@ -37,7 +37,7 @@ export function useStatusMessage() {
  */
 export function StatusMessage({ message }: { message: Message | null }) {
     return (
-        <p role="status" className="min-h-5 text-sm text-green-700">
+        <p role="status" className="min-h-5 text-sm text-success">
             {message !== null && <span key={message.count}>{message.text}</span>}
         </p>
     );

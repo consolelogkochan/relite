@@ -1,4 +1,4 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 
 import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
@@ -77,16 +77,12 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
     };
 
     return (
-        <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-8 px-4 py-8">
-            <header className="flex items-center justify-between">
-                <h1 className="text-2xl font-semibold">管理者の画面</h1>
-                <Link href="/dashboard" className="text-sm underline">
-                    ログインの後の画面へ戻る
-                </Link>
-            </header>
+        <>
+            {/* ダッシュボードへ戻る入口は、外枠のヘッダーの「ReLite」 */}
+            <h1 className="text-page-title font-bold">管理者の画面</h1>
 
-            <section className="flex flex-col gap-4">
-                <h2 className="text-lg font-semibold">まだ使われていない招待コード</h2>
+            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
+                <h2 className="text-section-title font-semibold">まだ使われていない招待コード</h2>
                 <div>
                     <Button
                         type="button"
@@ -96,7 +92,7 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                         招待コードを作る
                     </Button>
                 </div>
-                {status !== null && <p className="text-sm text-green-700">{status}</p>}
+                {status !== null && <p className="text-sm text-success">{status}</p>}
                 {invitationCodes.length === 0 ? (
                     <p className="text-sm">まだ使われていない招待コードはありません。</p>
                 ) : (
@@ -112,10 +108,10 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                 )}
             </section>
 
-            <section className="flex flex-col gap-4">
-                <h2 className="text-lg font-semibold">利用者</h2>
+            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
+                <h2 className="text-section-title font-semibold">利用者</h2>
                 {issued !== null && (
-                    <div className="flex flex-col gap-2 rounded-md border p-3">
+                    <div className="flex flex-col gap-2 rounded-lg border p-3">
                         <p className="text-sm">{issued.loginId} さんの仮のパスワード</p>
                         <p className="font-mono text-lg" aria-label="仮のパスワード">
                             {issued.value}
@@ -123,7 +119,7 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                         <div>
                             <CopyButton text={issued.value} />
                         </div>
-                        <p className="text-sm font-medium text-red-600">
+                        <p className="text-sm font-medium text-destructive">
                             この値は二度と表示されません。前から本人と結びついている連絡の道で、その場で本人に渡し、すぐに変えてもらってください。
                         </p>
                     </div>
@@ -181,6 +177,6 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                     </table>
                 </div>
             </section>
-        </main>
+        </>
     );
 }

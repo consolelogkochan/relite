@@ -41,14 +41,39 @@ class AdminPageTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Admin'));
     }
 
-    // 一覧の12（サーバーの側）
-    public function test_the_dashboard_passes_the_admin_link_value_only_to_admins(): void
+    // 一覧の12（サーバーの側）。3-5a の一覧の4・5：外枠のメニューはどの画面にも出るので、共有データで渡す
+    public function test_the_admin_link_value_is_shared_on_every_page_with_admins(): void
     {
-        $this->actingAs(User::factory()->admin()->create())->get('/dashboard')
-            ->assertInertia(fn (Assert $page) => $page->component('Dashboard')->where('canOpenAdmin', true));
+        $admin = User::factory()->admin()->create();
 
-        $this->actingAs(User::factory()->create())->get('/dashboard')
-            ->assertInertia(fn (Assert $page) => $page->component('Dashboard')->missing('canOpenAdmin'));
+        foreach (['/dashboard' => 'Dashboard', '/profile' => 'Profile', '/admin' => 'Admin'] as $url => $component) {
+            $this->actingAs($admin)->get($url)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component($component)->where('canOpenAdmin', true));
+        }
+    }
+
+    // 3-5a の一覧の5。共有データは Inertia の ResponseFactory（アプリに1つ）に足していく形で、
+    // 同じテストの中で管理者の要求の後に送ると前のキーが残るため、管理者のテストと分ける
+    public function test_the_admin_link_value_is_not_shared_with_users_who_are_not_admins(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['/dashboard' => 'Dashboard', '/profile' => 'Profile'] as $url => $component) {
+            $this->actingAs($user)->get($url)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component($component)->missing('canOpenAdmin'));
+        }
+    }
+
+    // 3-5a の一覧の5：ログインしていない人の画面にも、キーそのものが無い
+    public function test_the_admin_link_value_is_not_shared_with_guests(): void
+    {
+        foreach (['/' => 'Welcome', '/login' => 'Login', '/register' => 'Register'] as $url => $component) {
+            $this->get($url)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component($component)->missing('canOpenAdmin'));
+        }
     }
 
     // 一覧の13

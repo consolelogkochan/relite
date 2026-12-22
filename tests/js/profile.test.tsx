@@ -50,9 +50,8 @@ test('プロフィールの画面に、ログインID・表示の名前・共有
     expect(screen.getByLabelText<HTMLInputElement>('表示の名前（50文字まで）').value).toBe('太郎');
     expect(screen.getByLabelText('共有ID').textContent).toBe('abcdef123456');
     expect(screen.getByRole('button', { name: '写す' })).toBeTruthy();
-    expect(
-        screen.getByRole('link', { name: 'ログインの後の画面へ戻る' }).getAttribute('href'),
-    ).toBe('/dashboard');
+    // 3-5a で、戻る入口は外枠のヘッダーの「ReLite」に移した（tests/js/layouts.test.tsx）
+    expect(screen.queryByRole('link', { name: 'ログインの後の画面へ戻る' })).toBeNull();
 });
 
 /** 送った要求の応答に flash が届いたとき（Inertia が送るときに渡した onFlash を呼ぶ）を真似る */

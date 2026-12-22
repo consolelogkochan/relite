@@ -1,4 +1,4 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Avatar } from '@/components/avatar';
@@ -55,29 +55,26 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
     };
 
     return (
-        <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-8 px-4 py-8">
-            <header className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    {/* 今のアバター（表示だけ。変える操作はまだ作っていない） */}
-                    <Avatar name={name} size="lg" />
-                    <h1 className="text-2xl font-semibold">プロフィール</h1>
-                </div>
-                <Link href="/dashboard" className="text-sm underline">
-                    ログインの後の画面へ戻る
-                </Link>
-            </header>
+        // 中身（見出し・知らせ・4つの区画）を幅 620px の1つの列にまとめ、外枠の中で中央に置く
+        <div className="mx-auto flex w-full max-w-profile flex-col gap-5">
+            {/* ダッシュボードへ戻る入口は、外枠のヘッダーの「ReLite」 */}
+            <div className="flex items-center gap-4">
+                {/* 今のアバター（表示だけ。変える操作はまだ作っていない） */}
+                <Avatar name={name} size="lg" />
+                <h1 className="text-page-title font-bold">プロフィール</h1>
+            </div>
 
             <StatusMessage message={message} />
 
-            <section className="flex flex-col gap-2">
-                <h2 className="text-lg font-semibold">ログインID</h2>
+            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
+                <h2 className="text-section-title font-semibold">ログインID</h2>
                 <p className="font-mono" aria-label="ログインID">
                     {loginId}
                 </p>
             </section>
 
-            <section className="flex flex-col gap-4">
-                <h2 className="text-lg font-semibold">表示の名前</h2>
+            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
+                <h2 className="text-section-title font-semibold">表示の名前</h2>
                 <form
                     onSubmit={onSubmitName}
                     onKeyDown={(event) => submitOnEnter(event, submitName)}
@@ -99,8 +96,8 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
                 </form>
             </section>
 
-            <section className="flex flex-col gap-4">
-                <h2 className="text-lg font-semibold">共有ID</h2>
+            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
+                <h2 className="text-section-title font-semibold">共有ID</h2>
                 <div className="flex flex-wrap items-center gap-3">
                     <span className="font-mono text-lg" aria-label="共有ID">
                         {shareId}
@@ -119,10 +116,10 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
                 </div>
             </section>
 
-            <section className="flex flex-col gap-4">
-                <h2 className="text-lg font-semibold">パスワードの変更</h2>
+            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
+                <h2 className="text-section-title font-semibold">パスワードの変更</h2>
                 <PasswordChangeForm requiresCurrentPassword={requiresCurrentPassword} />
             </section>
-        </main>
+        </div>
     );
 }

@@ -1,46 +1,69 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/inter';
+
+/*
+ * 見た目の決まり（3-5a）。決まりはこのファイルの1か所に置き、層を2つに分ける。
+ *
+ * - 基礎の層（--base-*）：値そのもの。名前は目的を持たない（藍の段・灰の段・赤・緑など）。クラスは作らない
+ * - 目的別の層（--background・--primary・--success など）：目的の名前。値は基礎の層を指す
+ *
+ * ページと部品は、目的別の層の名前のクラス（bg-background・text-primary・rounded-section など）だけを使う。
+ * 値を変えるときは基礎の層を、目的の指す先を変えるとき（暗い表示など）は目的別の層を書き換える。
+ * Tailwind の既定の色（red-600・gray-100・white など）は外してあるので、クラスに書いても色は付かない。
+ * フォーカスの印はブラウザの既定に任せる。部品で消したり独自の輪を足したりしない（判断18）
+ *
+ * @theme の名前の頭と、できるクラスの頭の対応（出典：https://tailwindcss.com/docs/theme の Theme variable namespaces）
+ *
+ * - --color-*     → bg-*・text-*・border-*・ring-*・accent-* など（色のクラス）
+ * - --font-*      → font-*（字の種類）
+ * - --text-*      → text-*（字の大きさ）
+ * - --radius-*    → rounded-*
+ * - --shadow-*    → shadow-*
+ * - --container-* → max-w-* など（大きさのクラス）
+ *
+ * 名前の後ろの部分はそのまま残る（--radius-section → rounded-section、--color-primary → bg-primary）。
+ * text-* は、色（--color-*）と字の大きさ（--text-*）の両方に出る（text-success は色、text-page-title は大きさ）
+ */
 
 @custom-variant dark (&:is(.dark *));
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+/* Tailwind の既定の色を外す（決まりの外の色のクラスを生まない） */
+@theme {
+    --color-*: initial;
+}
 
+/* 目的別の層の名前を、Tailwind のクラスに結ぶ（値は :root の変数を指すので inline） */
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
+    --font-sans: var(--base-font-sans);
+    --font-mono: var(--base-font-mono);
+
     --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-label: var(--label);
+    --color-link: var(--link);
+    --color-link-hover: var(--link-hover);
+    --color-avatar: var(--avatar);
+    --color-avatar-foreground: var(--avatar-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+
+    /* 角（rounded-lg などの段は shadcn の部品が使う。ボタン・入力欄は --radius の 8px） */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -48,43 +71,106 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-section: var(--section-radius);
+    --radius-panel: var(--panel-radius);
+
+    /* 影（区画の箱とログインの前の箱だけ。ほかは影なし） */
+    --shadow-section: var(--section-shadow);
+    --shadow-panel: var(--panel-shadow);
 }
 
+/*
+ * 大きさ（字の大きさと外枠の幅）。使う所が1つずつなので、目的の名前に値を直に置く（基礎の層を通さない）
+ */
+@theme {
+    --text-page-title: 1.5rem; /* 24px。ページの見出し */
+    --text-page-title--line-height: 1.4;
+    --text-section-title: 1.0625rem; /* 17px。区画の見出し */
+    --text-section-title--line-height: 1.5;
+    --text-body: 0.9375rem; /* 15px。本文 */
+    --text-body--line-height: 1.6;
+    --text-brand: 1.1875rem; /* 19px。ヘッダーの「ReLite」 */
+    --text-brand--line-height: 1.2;
+    --text-guest-brand: 1.625rem; /* 26px。ログインの前の「ReLite」 */
+    --text-guest-brand--line-height: 1.2;
+    --text-panel-title: 1.3125rem; /* 21px。ログインの前の箱の見出し */
+    --text-panel-title--line-height: 1.4;
+
+    --container-app: 65rem; /* 1040px。ログインの後のヘッダーと中身 */
+    --container-profile: 38.75rem; /* 620px。プロフィールの区画の箱 */
+    --container-panel: 26.25rem; /* 420px。ログインの前の箱 */
+}
+
+/* 基礎の層（値） */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --base-white: #ffffff;
+    --base-gray-50: #f6f6fb; /* 少し青みのある地 */
+    --base-gray-100: #f4f4f5;
+    --base-gray-200: #e4e4e7;
+    --base-gray-300: #d4d4d8;
+    --base-gray-600: #52525b;
+    --base-gray-700: #3f3f46;
+    --base-gray-900: #18181b;
+    --base-indigo-100: #e0e7ff;
+    --base-indigo-600: #4f46e5;
+    --base-indigo-700: #4338ca;
+    --base-indigo-800: #3730a3;
+    --base-indigo-900: #312e81;
+    --base-red-600: #dc2626;
+    --base-green-700: #15803d;
+
+    /* 英字は Inter（npm の部品。ビルドの出力に入る）、日本語は OS に入っている字 */
+    --base-font-sans:
+        'Inter Variable', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', YuGothic,
+        'Yu Gothic', Meiryo, sans-serif;
+    --base-font-mono:
+        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+
+    --base-radius-8: 8px;
+    --base-radius-12: 12px;
+    --base-radius-14: 14px;
+
+    --base-shadow-small: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --base-shadow-large: 0 10px 15px -3px rgba(0, 0, 0, 0.06);
 }
 
+/* 目的別の層（明るい表示。値は基礎の層を指す） */
+:root {
+    --background: var(--base-gray-50); /* 画面の地 */
+    --foreground: var(--base-gray-900); /* 本文・見出し */
+    --card: var(--base-white); /* ヘッダー・区画の箱・ログインの前の箱 */
+    --card-foreground: var(--base-gray-900);
+    --popover: var(--base-white); /* メニューの中身 */
+    --popover-foreground: var(--base-gray-900);
+    --primary: var(--base-indigo-600); /* 主のボタン・印・チェック */
+    --primary-foreground: var(--base-white);
+    --secondary: var(--base-gray-100);
+    --secondary-foreground: var(--base-gray-900);
+    --muted: var(--base-gray-100); /* 重ねたときの地 */
+    --muted-foreground: var(--base-gray-600); /* 弱い文字 */
+    --accent: var(--base-gray-100); /* メニューの項目の選択中 */
+    --accent-foreground: var(--base-gray-900);
+    --destructive: var(--base-red-600); /* 誤り */
+    --success: var(--base-green-700); /* うまくいった知らせ */
+    --label: var(--base-gray-700); /* 入力欄のラベル */
+    --link: var(--base-indigo-700); /* 文の中のリンク */
+    --link-hover: var(--base-indigo-900);
+    --avatar: var(--base-indigo-100); /* アバターの器の地 */
+    --avatar-foreground: var(--base-indigo-800);
+    --border: var(--base-gray-200); /* 箱の枠・区切り */
+    --input: var(--base-gray-300); /* 入力欄の枠 */
+
+    --radius: var(--base-radius-8); /* ボタン・入力欄 */
+    --section-radius: var(--base-radius-12); /* 区画の箱 */
+    --panel-radius: var(--base-radius-14); /* ログインの前の箱 */
+    --section-shadow: var(--base-shadow-small);
+    --panel-shadow: var(--base-shadow-large);
+}
+
+/*
+ * 暗い表示の目的別の層。今は .dark を付ける処理が無く、使われていない。3-5c で作り直す（中身は shadcn の初めの値のまま）。
+ * 3-5a で足した目的の名前（success・label・link・link-hover・avatar・avatar-foreground）は、ここには置いていない（3-5c で決める）
+ */
 .dark {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
@@ -103,28 +189,14 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
     * {
-        @apply border-border outline-ring/50;
+        @apply border-border;
     }
     body {
-        @apply bg-background text-foreground;
+        @apply bg-background text-body text-foreground;
     }
     html {
         @apply font-sans;

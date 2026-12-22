@@ -28,8 +28,8 @@ export default function Register() {
     };
 
     return (
-        <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
-            <h1 className="text-2xl font-semibold">登録</h1>
+        <>
+            <h1 className="text-panel-title font-bold">登録</h1>
             <form
                 onSubmit={onSubmit}
                 onKeyDown={(event) => submitOnEnter(event, submit)}
@@ -75,21 +75,21 @@ export default function Register() {
                     onChange={(event) => setData('password_confirmation', event.target.value)}
                     error={errors.password_confirmation}
                 />
-                <Button type="submit" disabled={processing}>
+                <Button type="submit" disabled={processing} size="lg" className="w-full">
                     登録
                 </Button>
             </form>
             <p className="text-sm">
                 アカウントがある人は{' '}
-                <Link href="/login" className="underline">
+                <Link href="/login" className="text-link underline hover:text-link-hover">
                     ログイン
                 </Link>
             </p>
             <p className="text-sm">
-                <Link href="/" className="underline">
+                <Link href="/" className="text-link underline hover:text-link-hover">
                     トップへ戻る
                 </Link>
             </p>
-        </main>
+        </>
     );
 }

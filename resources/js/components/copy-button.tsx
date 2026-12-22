@@ -47,7 +47,7 @@ export function CopyButton({ text }: CopyButtonProps) {
                     (result.ok ? (
                         <span key={result.count}>写しました。</span>
                     ) : (
-                        <span key={result.count} className="text-red-600">
+                        <span key={result.count} className="text-destructive">
                             写せませんでした。手で控えてください。
                         </span>
                     ))}

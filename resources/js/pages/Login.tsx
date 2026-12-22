@@ -27,9 +27,9 @@ export default function Login({ status }: LoginProps) {
     };
 
     return (
-        <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
-            <h1 className="text-2xl font-semibold">ログイン</h1>
-            {status !== null && <p className="text-sm text-green-700">{status}</p>}
+        <>
+            <h1 className="text-panel-title font-bold">ログイン</h1>
+            {status !== null && <p className="text-sm text-success">{status}</p>}
             <form
                 onSubmit={onSubmit}
                 onKeyDown={(event) => submitOnEnter(event, submit)}
@@ -54,32 +54,33 @@ export default function Login({ status }: LoginProps) {
                 <label className="flex items-center gap-2 text-sm">
                     <input
                         type="checkbox"
+                        className="size-4 accent-primary"
                         name="remember"
                         checked={data.remember}
                         onChange={(event) => setData('remember', event.target.checked)}
                     />
                     ログインしたままにする
                 </label>
-                <Button type="submit" disabled={processing}>
+                <Button type="submit" disabled={processing} size="lg" className="w-full">
                     ログイン
                 </Button>
             </form>
             <p className="text-sm">
-                <Link href="/password/reset" className="underline">
+                <Link href="/password/reset" className="text-link underline hover:text-link-hover">
                     パスワードを忘れたとき
                 </Link>
             </p>
             <p className="text-sm">
                 アカウントが無い人は{' '}
-                <Link href="/register" className="underline">
+                <Link href="/register" className="text-link underline hover:text-link-hover">
                     登録
                 </Link>
             </p>
             <p className="text-sm">
-                <Link href="/" className="underline">
+                <Link href="/" className="text-link underline hover:text-link-hover">
                     トップへ戻る
                 </Link>
             </p>
-        </main>
+        </>
     );
 }

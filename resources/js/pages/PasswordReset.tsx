@@ -33,9 +33,11 @@ export default function PasswordReset() {
     };
 
     return (
-        <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
-            <h1 className="text-2xl font-semibold">パスワードの再設定</h1>
-            <p className="text-sm">登録のときに見せた回復コードで、新しいパスワードを決めます。</p>
+        <>
+            <h1 className="text-panel-title font-bold">パスワードの再設定</h1>
+            <p className="text-sm text-muted-foreground">
+                登録のときに見せた回復コードで、新しいパスワードを決めます。
+            </p>
             <form
                 onSubmit={onSubmit}
                 onKeyDown={(event) => submitOnEnter(event, submit)}
@@ -73,20 +75,20 @@ export default function PasswordReset() {
                     onChange={(event) => setData('password_confirmation', event.target.value)}
                     error={errors.password_confirmation}
                 />
-                <Button type="submit" disabled={processing}>
+                <Button type="submit" disabled={processing} size="lg" className="w-full">
                     再設定する
                 </Button>
             </form>
             <p className="text-sm">
-                <Link href="/login" className="underline">
+                <Link href="/login" className="text-link underline hover:text-link-hover">
                     ログインの画面へ戻る
                 </Link>
             </p>
             <p className="text-sm">
-                <Link href="/" className="underline">
+                <Link href="/" className="text-link underline hover:text-link-hover">
                     トップへ戻る
                 </Link>
             </p>
-        </main>
+        </>
     );
 }

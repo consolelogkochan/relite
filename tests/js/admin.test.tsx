@@ -40,13 +40,12 @@ function userRow(override: Partial<UserRow> = {}): UserRow {
     };
 }
 
-// 一覧の17
-test('管理者の画面に、ログインの後の画面へ戻る入口がある', () => {
+// 一覧の17。3-5a で、戻る入口は外枠のヘッダーの「ReLite」に移した（tests/js/layouts.test.tsx）
+test('管理者の画面の中身には、見出しがあり、ログインの後の画面へ戻るリンクは置かない', () => {
     render(<Admin invitationCodes={[]} users={[]} />);
 
-    expect(
-        screen.getByRole('link', { name: 'ログインの後の画面へ戻る' }).getAttribute('href'),
-    ).toBe('/dashboard');
+    expect(screen.getByRole('heading', { level: 1, name: '管理者の画面' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'ログインの後の画面へ戻る' })).toBeNull();
 });
 
 test('招待コードが無いときは、その文を出し、作るボタンがある', () => {

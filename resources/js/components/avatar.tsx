@@ -32,7 +32,7 @@ export function Avatar({ name, imageUrl = null, size = 'sm' }: AvatarProps) {
             aria-hidden="true"
             data-size={size}
             className={cn(
-                'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-gray-100 font-medium',
+                'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-avatar font-semibold text-avatar-foreground',
                 SIZE_CLASSES[size],
             )}
         >
