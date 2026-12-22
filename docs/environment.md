@@ -15,9 +15,9 @@
 - 使う技術（決めた。コードはまだ無い）：Laravel 13、Inertia（v3）、React 19、TypeScript、Tailwind CSS 4、shadcn/ui。本番のデータベースは MySQL 8.4。外の AI の入口のログインは Sanctum のトークン
 - 使う技術の出典と理由は `docs/decisions.md` の「2-2 技術の選定」の項
 
-## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b で直した）
+## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b と 2026-12-22、3-5a で直した）
 
-置いている版は `r20261219-1`（コミット `14e724d`。2026-12-19）。サーバーにある版は、`r20261211-1`・`r20261216-1`・`r20261219-1` の3つ（2026-12-19、置いた後に `ls ~/relite/releases` で見た。置く手順は今の版を含めて3つを残し、古い版を消す）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
+置いている版は `r20261222-1`（コミット `839db92`。2026-12-22）。サーバーにある版は、`r20261216-1`・`r20261219-1`・`r20261222-1` の3つ（2026-12-22、置いた後に `ls ~/relite/releases` で見た。置く手順は今の版を含めて3つを残し、古い版を消す）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
 
 ### サーバーの並び
 
@@ -123,7 +123,7 @@
 
 ## コードの構成
 
-2026-12-19、3-4b の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順を足した。
+2026-12-22、3-5a の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順、3-5a で見た目の決まりと外枠を足した。
 
 ### サーバーの側（Laravel）
 
@@ -153,8 +153,12 @@
 
 ### 画面の側（Inertia と React）
 
-- 画面のページ：`resources/js/pages/`（`Welcome`・`Register`・`Login`・`RecoveryCode`・`PasswordReset`・`PasswordChange`・`Dashboard`・`Profile`・`Admin`）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、外枠は `resources/views/app.blade.php`
-- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 保存の知らせ（押すたびに出し直し、約5秒で消す））、`resources/js/components/ui/`（shadcn/ui の部品。今はボタンだけ）
+- 画面のページ：`resources/js/pages/`（`Welcome`・`Register`・`Login`・`RecoveryCode`・`PasswordReset`・`PasswordChange`・`Dashboard`・`Profile`・`Admin`）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、HTML の外側は `resources/views/app.blade.php`
+- 画面の外枠（3-5a）：`resources/js/layouts/`（`index.ts` 振り分けの表 `PAGE_LAYOUTS` と `layoutFor`、`authenticated-layout.tsx` ログインの後の外枠と共通のヘッダー、`guest-layout.tsx` ログインの前の外枠、`brand-mark.tsx` 印）。`app.tsx` の `createInertiaApp({ layout })` で、ページの名前から選ぶ（表に無い名前はログインの前の外枠）。ページが自分で `layout` を持てば、そちらが先（後のボードの画面は、ログインの後の外枠とボードのヘッダーを入れ子に指定する）
+- 見た目の決まり（3-5a）：`resources/css/app.css` の1か所。基礎の層（`--base-*`。値）と目的別の層（`--background`・`--primary`・`--success` など。基礎の層を指す）に分け、ページと部品は目的別の層の名前のクラスだけを使う。Tailwind の既定の色は外してある。`@theme` の名前の頭とクラスの頭の対応は、ファイルの頭の注釈にある。暗い表示の塊（`.dark`）は、今は付ける処理が無く使われていない（3-5c で作り直す）
+- フォント（3-5a）：英字は Inter（`@fontsource-variable/inter`。ビルドの出力に入り、同じサイトの `/build/assets/` から届く）、日本語は OS に入っている字。外のサービスからは読まない
+- フォーカスの印（3-5a）：ブラウザの既定に任せる。部品で印を消したり、独自の輪を足したりしない
+- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 保存の知らせ（押すたびに出し直し、約5秒で消す））、`resources/js/components/ui/`（shadcn/ui の部品。今はボタンだけ。3-5a で大きさ・色・フォーカスの印を手で書き換えた）
 - 画面の小さな処理：`resources/js/lib/`（`clipboard.ts` 写す、`ime.ts` 変換を確定する Enter で送らない、`use-password-visibility.ts` パスワードを見せるか隠すか、`utils.ts`）
 - 型：`resources/js/types/index.ts`（全部の画面に渡すデータの型）
 
