@@ -96,7 +96,8 @@ test('利用者の一覧は、列の見出しと値を日本語で出す', () =>
 });
 
 // 3-3c の一覧の1・6（画面の側）
-test('管理者でない利用者の行にだけ「仮のパスワードを出す」ボタンがあり、確かめの1問の後に送る', () => {
+// 3-5b1 の一覧の9：確かめの窓
+test('管理者でない利用者の行にだけ「仮のパスワードを出す」ボタンがあり、確かめの窓の後に送る', () => {
     render(
         <Admin
             invitationCodes={[]}
@@ -108,20 +109,60 @@ test('管理者でない利用者の行にだけ「仮のパスワードを出�
     expect(buttons).toHaveLength(1);
     expect(within(screen.getAllByRole('row')[1]).queryByRole('button')).toBeNull();
 
-    // 確かめの1問で「キャンセル」なら送らない
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    // 確かめの窓で「やめる」なら送らない
     fireEvent.click(buttons[0]);
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm.mock.calls[0]?.[0]).toContain('taro さんに仮のパスワードを出しますか？');
+    const dialog = screen.getByRole('alertdialog', {
+        name: 'taro さんに仮のパスワードを出しますか？',
+    });
+    expect(dialog.textContent).toContain(
+        '今のパスワードと回復コードは使えなくなり、taro さんの全部の端末のログインが切れます。',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(page.post).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
+    // 窓の進むボタンは「発行する」（開くボタンの「仮のパスワードを出す」とは別の、短い動詞）
     fireEvent.click(buttons[0]);
+    const confirmDialog = screen.getByRole('alertdialog');
+    expect(
+        within(confirmDialog)
+            .getAllByRole('button')
+            .map((button) => button.textContent),
+    ).toEqual(['やめる', '発行する']);
+    // 「発行する」なら、その利用者の発行を送る
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: '発行する' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(page.post).toHaveBeenCalledTimes(1);
     expect(page.post.mock.calls[0]?.[0]).toBe('/admin/users/taro/temporary-password');
 });
 
 // 3-3c の一覧の5（画面の側。送っている間は押せない）
+// 利用者の表は折り返さず、狭いときは入れ物の中で横に動く
+test('利用者の表は、見出しとセルを折り返さず（whitespace-nowrap）、横に動く入れ物（overflow-x-auto）の中にある', () => {
+    render(<Admin invitationCodes={[]} users={[userRow({ loginId: 'taro' })]} />);
+
+    const table = screen.getByRole('table');
+    expect(table.className.split(' ')).toContain('whitespace-nowrap');
+    expect(table.parentElement?.className.split(' ')).toContain('overflow-x-auto');
+});
+
+// 見出しの行だけ薄い地
+test('利用者の表は、見出しの行だけが薄い地（bg-muted）で、値の行には地が無い', () => {
+    render(
+        <Admin
+            invitationCodes={[]}
+            users={[userRow({ loginId: 'boss', isAdmin: true }), userRow({ loginId: 'taro' })]}
+        />,
+    );
+
+    const [headerRow, ...valueRows] = screen.getAllByRole('row');
+    expect(headerRow?.className.split(' ')).toContain('bg-muted');
+    expect(valueRows).toHaveLength(2);
+    for (const row of valueRows) {
+        expect(row.className.split(' ').filter((name) => name.startsWith('bg-'))).toEqual([]);
+    }
+});
+
 test('送っている間は、仮のパスワードを出すボタンを押せない', () => {
     page.processing = true;
     render(<Admin invitationCodes={[]} users={[userRow()]} />);

@@ -25,6 +25,8 @@
  *
  * 名前の後ろの部分はそのまま残る（--radius-section → rounded-section、--color-primary → bg-primary）。
  * text-* は、色（--color-*）と字の大きさ（--text-*）の両方に出る（text-success は色、text-page-title は大きさ）
+ *
+ * @theme で名前を足したら resources/js/lib/utils.ts にも足す（クラスをまとめる cn に教えるため。tests/js/cn.test.ts が見る）
  */
 
 @custom-variant dark (&:is(.dark *));
@@ -62,6 +64,7 @@
     --color-avatar-foreground: var(--avatar-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
+    --color-overlay: var(--overlay);
 
     /* 角（rounded-lg などの段は shadcn の部品が使う。ボタン・入力欄は --radius の 8px） */
     --radius-sm: calc(var(--radius) * 0.6);
@@ -159,6 +162,7 @@
     --avatar-foreground: var(--base-indigo-800);
     --border: var(--base-gray-200); /* 箱の枠・区切り */
     --input: var(--base-gray-300); /* 入力欄の枠 */
+    --overlay: color-mix(in srgb, var(--base-gray-900) 40%, transparent); /* 確かめの窓の後ろの幕 */
 
     --radius: var(--base-radius-8); /* ボタン・入力欄 */
     --section-radius: var(--base-radius-12); /* 区画の箱 */
@@ -169,7 +173,7 @@
 
 /*
  * 暗い表示の目的別の層。今は .dark を付ける処理が無く、使われていない。3-5c で作り直す（中身は shadcn の初めの値のまま）。
- * 3-5a で足した目的の名前（success・label・link・link-hover・avatar・avatar-foreground）は、ここには置いていない（3-5c で決める）
+ * 3-5a・3-5b で足した目的の名前（success・label・link・link-hover・avatar・avatar-foreground・overlay）は、ここには置いていない（3-5c で決める）
  */
 .dark {
     --background: oklch(0.145 0 0);

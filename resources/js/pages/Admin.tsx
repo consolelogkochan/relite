@@ -1,5 +1,6 @@
 import { useForm, usePage } from '@inertiajs/react';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 
@@ -60,16 +61,8 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
     const invitationForm = useForm({});
     const temporaryPasswordForm = useForm({});
 
+    // 確かめの窓で「仮のパスワードを出す」を選んだときに、その利用者の発行を送る
     const issueTemporaryPassword = (loginId: string) => {
-        // 確かめの1問（見た目の決まりを作るまでは、ブラウザの確かめの画面を使う）
-        if (
-            !window.confirm(
-                `${loginId} さんに仮のパスワードを出しますか？\n今のパスワードと回復コードは使えなくなり、${loginId} さんの全部の端末のログインが切れます。`,
-            )
-        ) {
-            return;
-        }
-
         temporaryPasswordForm.post(
             `/admin/users/${encodeURIComponent(loginId)}/temporary-password`,
             { preserveScroll: true },
@@ -125,9 +118,12 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                     </div>
                 )}
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
+                    {/* 見出しとセルは折り返さない（表の側で1つ指定し、セルに受け継がせる）。
+                        狭いときは表が自分の幅を保ち、上の入れ物の中で横に動く */}
+                    <table className="w-full text-left text-sm whitespace-nowrap">
                         <thead>
-                            <tr>
+                            {/* 見出しの行だけ薄い地（項目と値を分ける） */}
+                            <tr className="bg-muted">
                                 <th className="px-2 py-1">ログインID</th>
                                 <th className="px-2 py-1">表示の名前</th>
                                 <th className="px-2 py-1">管理者</th>
@@ -158,16 +154,19 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                                                     : '-'}
                                             </span>
                                             {!user.isAdmin && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    disabled={temporaryPasswordForm.processing}
-                                                    onClick={() =>
+                                                <ConfirmDialog
+                                                    title={`${user.loginId} さんに仮のパスワードを出しますか？`}
+                                                    description={`今のパスワードと回復コードは使えなくなり、${user.loginId} さんの全部の端末のログインが切れます。`}
+                                                    confirmLabel="発行する"
+                                                    onConfirm={() =>
                                                         issueTemporaryPassword(user.loginId)
                                                     }
-                                                >
-                                                    仮のパスワードを出す
-                                                </Button>
+                                                    triggerLabel="仮のパスワードを出す"
+                                                    triggerProps={{
+                                                        variant: 'outline',
+                                                        disabled: temporaryPasswordForm.processing,
+                                                    }}
+                                                />
                                             )}
                                         </div>
                                     </td>

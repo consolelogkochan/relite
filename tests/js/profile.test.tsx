@@ -1,6 +1,6 @@
 import * as inertia from '@inertiajs/react';
 import { router } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi, type MockInstance } from 'vitest';
 
 import { PasswordChangeForm } from '@/components/password-change-form';
@@ -37,6 +37,14 @@ afterEach(() => {
     page.processing = false;
     vi.restoreAllMocks();
 });
+
+/** 共有ID を作り直すボタンを押し、確かめの窓で「作り直す」を選ぶ */
+function regenerateThroughDialog() {
+    fireEvent.click(screen.getByRole('button', { name: '共有IDを作り直す' }));
+    fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: '作り直す' }),
+    );
+}
 
 function renderProfile() {
     render(<Profile loginId="taro" shareId="abcdef123456" requiresCurrentPassword />);
@@ -94,18 +102,17 @@ test('名前の変更の知らせは、届くたびに出し直し、約5秒で�
 test('共有ID の作り直しの知らせも、届くたびに出し直し、約5秒で消える', () => {
     vi.useFakeTimers();
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderProfile();
     const status = screen.getByText(
         (_, element) => element?.getAttribute('role') === 'status' && element.tagName === 'P',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '共有IDを作り直す' }));
+    regenerateThroughDialog();
     deliverFlash(visit, '共有IDを作り直しました。前の共有IDは、もう使えません。');
     const first = status.firstElementChild;
     expect(status.textContent).toBe('共有IDを作り直しました。前の共有IDは、もう使えません。');
 
-    fireEvent.click(screen.getByRole('button', { name: '共有IDを作り直す' }));
+    regenerateThroughDialog();
     deliverFlash(visit, '共有IDを作り直しました。前の共有IDは、もう使えません。');
     expect(status.firstElementChild).not.toBe(first);
 
@@ -142,23 +149,34 @@ test('名前を変えるボタンで、PUT /profile/name に新しい名前を�
     expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'put', data: { name: '花子' } });
 });
 
-// 一覧の5（画面の側。確かめの1問）
-test('共有ID を作り直すボタンは、確かめの1問で「はい」のときだけ送る', () => {
+// 一覧の5（画面の側。確かめの1問）。3-5b1 の一覧の6・7・8：確かめの窓
+test('共有ID を作り直すボタンは確かめの窓を開き、「作り直す」のときだけ送り、「やめる」では送らない', () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderProfile();
     const button = screen.getByRole('button', { name: '共有IDを作り直す' });
 
     fireEvent.click(button);
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm.mock.calls[0]?.[0]).toContain('今の共有IDは使えなくなります。');
+    const dialog = screen.getByRole('alertdialog', { name: '共有IDを作り直しますか？' });
+    expect(dialog.textContent).toContain('今の共有IDは使えなくなります。');
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'やめる' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(visit).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
-    fireEvent.click(button);
+    regenerateThroughDialog();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(visit).toHaveBeenCalledTimes(1);
     expect(visit.mock.calls[0]?.[0]).toBe('/profile/share-id');
     expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'post' });
+});
+
+// 3-5b1 の一覧の12
+test('共有ID を作り直すボタンは主の色（variant の既定）', () => {
+    renderProfile();
+
+    expect(
+        screen.getByRole('button', { name: '共有IDを作り直す' }).getAttribute('data-variant'),
+    ).toBe('default');
 });
 
 // 一覧の7・14・15（画面の側）

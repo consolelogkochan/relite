@@ -2,6 +2,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Avatar } from '@/components/avatar';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
 import { Field } from '@/components/field';
 import { PasswordChangeForm } from '@/components/password-change-form';
@@ -42,12 +43,8 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
         submitName();
     };
 
+    // 確かめの窓で「作り直す」を選んだときに送る
     const regenerateShareId = () => {
-        // 確かめの1問（見た目の決まりを作るまでは、ブラウザの確かめの画面を使う）
-        if (!window.confirm('共有IDを作り直しますか？\n今の共有IDは使えなくなります。')) {
-            return;
-        }
-
         shareIdForm.post('/profile/share-id', {
             preserveScroll: true,
             onFlash: (flash) => show(flash.status),
@@ -105,14 +102,14 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
                     <CopyButton text={shareId} />
                 </div>
                 <div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={shareIdForm.processing}
-                        onClick={regenerateShareId}
-                    >
-                        共有IDを作り直す
-                    </Button>
+                    <ConfirmDialog
+                        title="共有IDを作り直しますか？"
+                        description="今の共有IDは使えなくなります。"
+                        confirmLabel="作り直す"
+                        onConfirm={regenerateShareId}
+                        triggerLabel="共有IDを作り直す"
+                        triggerProps={{ disabled: shareIdForm.processing }}
+                    />
                 </div>
             </section>
 
