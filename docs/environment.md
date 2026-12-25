@@ -15,9 +15,9 @@
 - 使う技術（決めた。コードはまだ無い）：Laravel 13、Inertia（v3）、React 19、TypeScript、Tailwind CSS 4、shadcn/ui。本番のデータベースは MySQL 8.4。外の AI の入口のログインは Sanctum のトークン
 - 使う技術の出典と理由は `docs/decisions.md` の「2-2 技術の選定」の項
 
-## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b と 2026-12-22、3-5a と 2026-12-24、3-5b1 で直した）
+## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b と 2026-12-22、3-5a と 2026-12-24、3-5b1 と 2026-12-25、3-5b4 で直した）
 
-置いている版は `r20261224-1`（コミット `e812c1b`。2026-12-24）。サーバーにある版は、`r20261219-1`・`r20261222-1`・`r20261224-1` の3つ（2026-12-24、置いた後に `ls ~/relite/releases` で見た。置く手順は今の版を含めて3つを残し、古い版を消す）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
+置いている版は `r20261225-1`（コミット `ed45c01`。2026-12-25）。サーバーにある版は、`r20261222-1`・`r20261224-1`・`r20261225-1` の3つ（2026-12-25、置いた後に `ls ~/relite/releases` で見た。置く手順は今の版を含めて3つを残し、古い版を消す）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
 
 ### サーバーの並び
 
@@ -124,7 +124,7 @@
 
 ## コードの構成
 
-2026-12-24、3-5b1 の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順、3-5a で見た目の決まりと外枠、3-5b1 で確かめの窓と部品を足す土台を足した。
+2026-12-25、3-5b4 の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順、3-5a で見た目の決まりと外枠、3-5b1 で確かめの窓と部品を足す土台、3-5b4 で区画の部品と1つずつ送る形を足した。
 
 ### サーバーの側（Laravel）
 
@@ -161,14 +161,16 @@
 - フォーカスの印（3-5a）：ブラウザの既定に任せる。部品で印を消したり、独自の輪を足したりしない
 - 確かめの窓（3-5b1）：`resources/js/components/confirm-dialog.tsx`（`ConfirmDialog`。見出し・説明・進むの文字・進むときの処理・開くボタンの文字と形（`variant`・`disabled`）を受け取る。ボタンの並びと初めのフォーカスは部品が決める）と、`resources/js/components/ui/alert-dialog.tsx`（shadcn の道具で足し、色とフォーカスの印を決まりに合わせた）。取り消しにくい操作の前の確かめは、ブラウザの確かめの画面ではなくこれを使う（今は共有ID の作り直しと仮のパスワードの発行）
 - `cn`（クラスをまとめる部品。3-5b1）：`resources/js/lib/utils.ts` で `cn/config` の `createCn` を使い、`@theme` で足した名前（字の大きさ・角・影・幅）を教える。`app.css` の `@theme` に名前を足したら、`utils.ts` の `THEME_EXTENSIONS` にも足す（そろっているかを `tests/js/cn.test.ts` が見る）。`'cn'`・`'cn/config'` を直に読むことは、`utils.ts` のほかでは ESLint の `no-restricted-imports` で禁じる（`eslint.config.js`）。部品は `cn` を `@/lib/utils` から読む
-- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 保存の知らせ（押すたびに出し直し、約5秒で消す）。3-5b1 で `confirm-dialog.tsx` 確かめの窓）、`resources/js/components/ui/`（shadcn/ui の部品。ボタン（3-5a で大きさ・色・フォーカスの印を手で書き換えた）と、確かめの窓の alert-dialog（3-5b1））
+- 区画（3-5b4）：`resources/js/components/section.tsx`（`Section`。見出し・右の操作（要るときだけ）・中身を受け取る。区画の箱の形と頭の行（左に見出し、右に操作）はここだけで決め、ページは書かない。見出しを `aria-labelledby` で区画の名前として結ぶ。`className` は受け取らない）
+- 1つの画面で1つずつ送る（3-5b4）：`resources/js/lib/use-visit-in-progress.ts`（`useVisitInProgress`。Inertia の送信の始まりと終わりの知らせ（`router.on('start')`・`router.on('finish')`）から、送っている途中かを返す。先読みは数えない）。送るボタンの `disabled` と、送る関数の頭（送っている間は何もしない）で使う（プロフィール・管理者の画面・パスワードを変える欄）。送る前の差し込みの処理（interceptor）は使っていない（投げると、終わりの知らせが来ずにボタンが止まったままになる。台帳「回収先が決まっていないもの」）
+- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 保存の知らせ（押すたびに出し直し、約5秒で消す）。3-5b1 で `confirm-dialog.tsx` 確かめの窓。3-5b4 で `section.tsx` 区画の部品）、`resources/js/components/ui/`（shadcn/ui の部品。ボタン（3-5a で大きさ・色・フォーカスの印を手で書き換えた）と、確かめの窓の alert-dialog（3-5b1））
 - 画面の小さな処理：`resources/js/lib/`（`clipboard.ts` 写す、`ime.ts` 変換を確定する Enter で送らない、`use-password-visibility.ts` パスワードを見せるか隠すか、`utils.ts`）
 - 型：`resources/js/types/index.ts`（全部の画面に渡すデータの型）
 
 ### テスト
 
 - サーバーの側：`tests/Feature/`（PHPUnit）。置く手順のテストは `tests/Feature/Deploy/`
-- 画面の側：`tests/js/`（Vitest と React Testing Library）
+- 画面の側：`tests/js/`（Vitest と React Testing Library）。`tests/js/support/inertia-visit.ts` は、Inertia と同じ形の送信の始まりと終わりの知らせ（`inertia:start`・`inertia:finish`）をテストから出す道具（3-5b4。名前に `.test.` が無いので、テストとしては読まれない）
 
 ### CI と置く手順
 
