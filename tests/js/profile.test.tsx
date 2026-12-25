@@ -7,10 +7,10 @@ import { PasswordChangeForm } from '@/components/password-change-form';
 import { STATUS_MESSAGE_MS } from '@/components/status-message';
 import Profile from '@/pages/Profile';
 
+import { finishVisit, startVisit } from './support/inertia-visit';
+
 const page = vi.hoisted(() => ({
     flash: {} as Record<string, unknown>,
-    /** true なら、どのフォームも「送っている間」にする */
-    processing: false,
 }));
 
 // usePage だけを差し替える（useForm と router は本物。送ると router.visit が呼ばれる）
@@ -20,11 +20,6 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
     return {
         ...actual,
         usePage: () => ({ flash: page.flash, props: { auth: { user: { name: '太郎' } } } }),
-        useForm: (...args: Parameters<typeof actual.useForm>) => {
-            const form = actual.useForm(...args);
-
-            return page.processing ? { ...form, processing: true } : form;
-        },
         Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
             <a href={href}>{children}</a>
         ),
@@ -34,7 +29,6 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 afterEach(() => {
     cleanup();
     page.flash = {};
-    page.processing = false;
     vi.restoreAllMocks();
 });
 
@@ -54,9 +48,14 @@ function renderProfile() {
 test('プロフィールの画面に、ログインID・表示の名前・共有ID と写しのボタンがある', () => {
     renderProfile();
 
-    expect(screen.getByLabelText('ログインID').textContent).toBe('taro');
+    // 値は、その区画（見出しを名前とする区画）の中にある
+    expect(
+        within(screen.getByRole('region', { name: 'ログインID' })).getByText('taro'),
+    ).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('表示の名前（50文字まで）').value).toBe('太郎');
-    expect(screen.getByLabelText('共有ID').textContent).toBe('abcdef123456');
+    expect(
+        within(screen.getByRole('region', { name: '共有ID' })).getByText('abcdef123456'),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: '写す' })).toBeTruthy();
     // 3-5a で、戻る入口は外枠のヘッダーの「ReLite」に移した（tests/js/layouts.test.tsx）
     expect(screen.queryByRole('link', { name: 'ログインの後の画面へ戻る' })).toBeNull();
@@ -231,12 +230,53 @@ test('プロフィールの欄で、変換中の Enter では送らず、ふつ�
     }
 });
 
-// 一覧の20（画面の側）
-test('送っている間は、名前の変更・共有ID の作り直し・パスワードの変更のボタンを押せない', () => {
-    page.processing = true;
+const SEND_BUTTONS = ['名前を変える', '共有IDを作り直す', '変える'];
+
+function sendButtonsDisabled() {
+    return SEND_BUTTONS.map(
+        (name) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled,
+    );
+}
+
+// 一覧の20（画面の側）。3-5b4 の一覧の6・9：どれか1つを送っている間は、3つとも押せず、終われば戻る
+test('どれか1つを送っている間は、名前の変更・共有ID の作り直し・パスワードの変更のボタンを全部押せず、送り終わると押せる', () => {
+    renderProfile();
+    expect(sendButtonsDisabled()).toEqual([false, false, false]);
+
+    // 名前の変更を送り始めた（Inertia の送信の始まりの知らせ）
+    const visit = startVisit({ url: '/profile/name', method: 'put' });
+    expect(sendButtonsDisabled()).toEqual([true, true, true]);
+
+    finishVisit(visit);
+    expect(sendButtonsDisabled()).toEqual([false, false, false]);
+});
+
+// 3-5b4 の一覧の8：ボタンを通らない道（欄で Enter）でも、送っている間は送らない
+test('送っている間に、名前の欄やパスワードの欄で Enter を押しても送らない', () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    renderProfile();
+    const sending = startVisit({ url: '/profile/share-id', method: 'post' });
+
+    fireEvent.keyDown(screen.getByLabelText('表示の名前（50文字まで）'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText('新しいパスワード（8文字以上）'), { key: 'Enter' });
+    expect(visit).not.toHaveBeenCalled();
+
+    // 送り終わった後は、Enter で送る
+    finishVisit(sending);
+    fireEvent.keyDown(screen.getByLabelText('表示の名前（50文字まで）'), { key: 'Enter' });
+    expect(visit).toHaveBeenCalledTimes(1);
+    expect(visit.mock.calls[0]?.[0]).toBe('/profile/name');
+});
+
+// 3-5b4 の一覧の3：4つの区画が区画の部品を使い、見出しの文字と字は前と同じ
+test('プロフィールの4つの区画は、見出しを名前とする区画で、見出しは区画の見出しの字', () => {
     renderProfile();
 
-    for (const name of ['名前を変える', '共有IDを作り直す', '変える']) {
-        expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+    const names = ['ログインID', '表示の名前', '共有ID', 'パスワードの変更'];
+    for (const name of names) {
+        const region = screen.getByRole('region', { name });
+        const heading = within(region).getByRole('heading', { level: 2, name });
+        expect(heading.className.split(' ')).toEqual(['text-section-title', 'font-semibold']);
     }
+    expect(screen.getAllByRole('region')).toHaveLength(4);
 });

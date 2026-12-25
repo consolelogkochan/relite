@@ -6,9 +6,11 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
 import { Field } from '@/components/field';
 import { PasswordChangeForm } from '@/components/password-change-form';
+import { Section } from '@/components/section';
 import { StatusMessage, useStatusMessage } from '@/components/status-message';
 import { Button } from '@/components/ui/button';
 import { submitOnEnter } from '@/lib/ime';
+import { useVisitInProgress } from '@/lib/use-visit-in-progress';
 import type { SharedProps } from '@/types';
 
 type ProfileProps = {
@@ -30,8 +32,14 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
 
     const nameForm = useForm({ name });
     const shareIdForm = useForm({});
+    // この画面で送るのは1つずつ。どれかを送っている間は、ほかの送るボタンも止め、送る関数も何もしない
+    // （新しい送信は前の送信を打ち切り、前の知らせが欠けるため）
+    const visitInProgress = useVisitInProgress();
 
     const submitName = () => {
+        if (visitInProgress) {
+            return;
+        }
         nameForm.put('/profile/name', {
             preserveScroll: true,
             onFlash: (flash) => show(flash.status),
@@ -45,6 +53,9 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
 
     // 確かめの窓で「作り直す」を選んだときに送る
     const regenerateShareId = () => {
+        if (visitInProgress) {
+            return;
+        }
         shareIdForm.post('/profile/share-id', {
             preserveScroll: true,
             onFlash: (flash) => show(flash.status),
@@ -63,15 +74,11 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
 
             <StatusMessage message={message} />
 
-            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
-                <h2 className="text-section-title font-semibold">ログインID</h2>
-                <p className="font-mono" aria-label="ログインID">
-                    {loginId}
-                </p>
-            </section>
+            <Section title="ログインID">
+                <p className="font-mono">{loginId}</p>
+            </Section>
 
-            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
-                <h2 className="text-section-title font-semibold">表示の名前</h2>
+            <Section title="表示の名前">
                 <form
                     onSubmit={onSubmitName}
                     onKeyDown={(event) => submitOnEnter(event, submitName)}
@@ -86,19 +93,16 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
                         error={nameForm.errors.name}
                     />
                     <div>
-                        <Button type="submit" disabled={nameForm.processing}>
+                        <Button type="submit" disabled={visitInProgress}>
                             名前を変える
                         </Button>
                     </div>
                 </form>
-            </section>
+            </Section>
 
-            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
-                <h2 className="text-section-title font-semibold">共有ID</h2>
+            <Section title="共有ID">
                 <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-lg" aria-label="共有ID">
-                        {shareId}
-                    </span>
+                    <span className="font-mono text-lg">{shareId}</span>
                     <CopyButton text={shareId} />
                 </div>
                 <div>
@@ -108,15 +112,14 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
                         confirmLabel="作り直す"
                         onConfirm={regenerateShareId}
                         triggerLabel="共有IDを作り直す"
-                        triggerProps={{ disabled: shareIdForm.processing }}
+                        triggerProps={{ disabled: visitInProgress }}
                     />
                 </div>
-            </section>
+            </Section>
 
-            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
-                <h2 className="text-section-title font-semibold">パスワードの変更</h2>
+            <Section title="パスワードの変更">
                 <PasswordChangeForm requiresCurrentPassword={requiresCurrentPassword} />
-            </section>
+            </Section>
         </div>
     );
 }

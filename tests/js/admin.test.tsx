@@ -1,26 +1,33 @@
+import type * as inertia from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import Admin from '@/pages/Admin';
 
+import { finishVisit, startVisit } from './support/inertia-visit';
+
 const page = vi.hoisted(() => ({
     flash: {} as Record<string, unknown>,
-    processing: false,
     post: vi.fn(),
 }));
 
-vi.mock('@inertiajs/react', () => ({
-    usePage: () => ({ flash: page.flash, props: { auth: { user: { name: '太郎' } } } }),
-    useForm: () => ({ post: page.post, processing: page.processing }),
-    Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
-        <a href={href}>{children}</a>
-    ),
-}));
+// usePage と useForm を差し替える。router は本物（送っている間かの仕組みが、送信の知らせを聞く）
+vi.mock('@inertiajs/react', async (importOriginal) => {
+    const actual = await importOriginal<typeof inertia>();
+
+    return {
+        router: actual.router,
+        usePage: () => ({ flash: page.flash, props: { auth: { user: { name: '太郎' } } } }),
+        useForm: () => ({ post: page.post }),
+        Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+            <a href={href}>{children}</a>
+        ),
+    };
+});
 
 afterEach(() => {
     cleanup();
     page.flash = {};
-    page.processing = false;
     page.post.mockReset();
     vi.restoreAllMocks();
 });
@@ -136,7 +143,6 @@ test('管理者でない利用者の行にだけ「仮のパスワードを出�
     expect(page.post.mock.calls[0]?.[0]).toBe('/admin/users/taro/temporary-password');
 });
 
-// 3-3c の一覧の5（画面の側。送っている間は押せない）
 // 利用者の表は折り返さず、狭いときは入れ物の中で横に動く
 test('利用者の表は、見出しとセルを折り返さず（whitespace-nowrap）、横に動く入れ物（overflow-x-auto）の中にある', () => {
     render(<Admin invitationCodes={[]} users={[userRow({ loginId: 'taro' })]} />);
@@ -163,13 +169,68 @@ test('利用者の表は、見出しの行だけが薄い地（bg-muted）で、
     }
 });
 
-test('送っている間は、仮のパスワードを出すボタンを押せない', () => {
-    page.processing = true;
+function buttonDisabled(name: string) {
+    return screen.getByRole<HTMLButtonElement>('button', { name }).disabled;
+}
+
+// 3-3c の一覧の5（画面の側。送っている間は押せない）
+// 3-5b4 の一覧の7・9：招待コードを作っている間は、仮のパスワードを出すボタンも押せず、終われば戻る
+test('招待コードを作っている間は、招待コードを作るボタンも仮のパスワードを出すボタンも押せず、送り終わると押せる', () => {
+    // 送ると、本物の Inertia と同じく送信の始まりの知らせを出す
+    let sending: Record<string, unknown> = {};
+    page.post.mockImplementation((url: string) => {
+        sending = startVisit({ url, method: 'post' });
+    });
     render(<Admin invitationCodes={[]} users={[userRow()]} />);
 
-    expect(
-        screen.getByRole<HTMLButtonElement>('button', { name: '仮のパスワードを出す' }).disabled,
-    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '招待コードを作る' }));
+    expect(page.post).toHaveBeenCalledWith('/admin/invitation-codes');
+    expect(buttonDisabled('招待コードを作る')).toBe(true);
+    expect(buttonDisabled('仮のパスワードを出す')).toBe(true);
+
+    finishVisit(sending);
+    expect(buttonDisabled('招待コードを作る')).toBe(false);
+    expect(buttonDisabled('仮のパスワードを出す')).toBe(false);
+});
+
+// 3-5b4 の一覧の7（逆の向き）
+test('仮のパスワードを出している間は、招待コードを作るボタンが押せない', () => {
+    page.post.mockImplementation((url: string) => {
+        startVisit({ url, method: 'post' });
+    });
+    render(<Admin invitationCodes={[]} users={[userRow()]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '仮のパスワードを出す' }));
+    fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: '発行する' }),
+    );
+    expect(page.post).toHaveBeenCalledTimes(1);
+    expect(buttonDisabled('招待コードを作る')).toBe(true);
+    expect(buttonDisabled('仮のパスワードを出す')).toBe(true);
+});
+
+// 3-5b4 の一覧の4・3：招待コードを作るボタンは頭の行で見出しの右、見出しの下はすぐ知らせと一覧
+test('招待コードの区画は、頭の行に見出しと「招待コードを作る」が並び、その下に知らせと一覧が来る', () => {
+    page.flash = { status: '招待コードを作りました。' };
+    render(<Admin invitationCodes={[{ code: 'abcd1234', createdAt: '2026-12-25' }]} users={[]} />);
+
+    const region = screen.getByRole('region', { name: 'まだ使われていない招待コード' });
+    const heading = within(region).getByRole('heading', { level: 2 });
+    const headRow = heading.parentElement;
+    expect(Array.from(headRow?.children ?? []).map((child) => child.textContent)).toEqual([
+        'まだ使われていない招待コード',
+        '招待コードを作る',
+    ]);
+    expect(headRow?.nextElementSibling?.textContent).toBe('招待コードを作りました。');
+    expect(headRow?.nextElementSibling?.nextElementSibling?.tagName).toBe('UL');
+
+    // 利用者の区画も、区画の部品を使う
+    const users = screen.getByRole('region', { name: '利用者' });
+    expect(within(users).getByRole('heading', { level: 2 }).className.split(' ')).toEqual([
+        'text-section-title',
+        'font-semibold',
+    ]);
+    expect(screen.getAllByRole('region')).toHaveLength(2);
 });
 
 // 3-3c の一覧の1（画面の側）

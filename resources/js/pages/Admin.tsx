@@ -2,7 +2,9 @@ import { useForm, usePage } from '@inertiajs/react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
+import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
+import { useVisitInProgress } from '@/lib/use-visit-in-progress';
 
 type InvitationCodeRow = {
     code: string;
@@ -60,9 +62,22 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
     const issued = issuedTemporaryPassword(flash.temporaryPassword);
     const invitationForm = useForm({});
     const temporaryPasswordForm = useForm({});
+    // この画面で送るのは1つずつ。どれかを送っている間は、ほかの送るボタンも止め、送る関数も何もしない
+    // （新しい送信は前の送信を打ち切り、前の知らせが欠けるため）
+    const visitInProgress = useVisitInProgress();
 
-    // 確かめの窓で「仮のパスワードを出す」を選んだときに、その利用者の発行を送る
+    const createInvitationCode = () => {
+        if (visitInProgress) {
+            return;
+        }
+        invitationForm.post('/admin/invitation-codes');
+    };
+
+    // 確かめの窓で「発行する」を選んだときに、その利用者の発行を送る
     const issueTemporaryPassword = (loginId: string) => {
+        if (visitInProgress) {
+            return;
+        }
         temporaryPasswordForm.post(
             `/admin/users/${encodeURIComponent(loginId)}/temporary-password`,
             { preserveScroll: true },
@@ -74,17 +89,15 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
             {/* ダッシュボードへ戻る入口は、外枠のヘッダーの「ReLite」 */}
             <h1 className="text-page-title font-bold">管理者の画面</h1>
 
-            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
-                <h2 className="text-section-title font-semibold">まだ使われていない招待コード</h2>
-                <div>
-                    <Button
-                        type="button"
-                        disabled={invitationForm.processing}
-                        onClick={() => invitationForm.post('/admin/invitation-codes')}
-                    >
+            {/* 「招待コードを作る」は区画全体に掛かる操作なので、頭の行で見出しの右に置く（見出しの下はすぐ一覧） */}
+            <Section
+                title="まだ使われていない招待コード"
+                action={
+                    <Button type="button" disabled={visitInProgress} onClick={createInvitationCode}>
                         招待コードを作る
                     </Button>
-                </div>
+                }
+            >
                 {status !== null && <p className="text-sm text-success">{status}</p>}
                 {invitationCodes.length === 0 ? (
                     <p className="text-sm">まだ使われていない招待コードはありません。</p>
@@ -99,10 +112,9 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                         ))}
                     </ul>
                 )}
-            </section>
+            </Section>
 
-            <section className="flex flex-col gap-4 rounded-section border bg-card p-6 shadow-section">
-                <h2 className="text-section-title font-semibold">利用者</h2>
+            <Section title="利用者">
                 {issued !== null && (
                     <div className="flex flex-col gap-2 rounded-lg border p-3">
                         <p className="text-sm">{issued.loginId} さんの仮のパスワード</p>
@@ -164,7 +176,7 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                                                     triggerLabel="仮のパスワードを出す"
                                                     triggerProps={{
                                                         variant: 'outline',
-                                                        disabled: temporaryPasswordForm.processing,
+                                                        disabled: visitInProgress,
                                                     }}
                                                 />
                                             )}
@@ -175,7 +187,7 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                         </tbody>
                     </table>
                 </div>
-            </section>
+            </Section>
         </>
     );
 }
