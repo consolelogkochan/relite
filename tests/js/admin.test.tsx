@@ -1,7 +1,8 @@
 import type * as inertia from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { STATUS_MESSAGE_MS } from '@/components/status-message';
 import Admin from '@/pages/Admin';
 
 import { finishVisit, startVisit } from './support/inertia-visit';
@@ -62,8 +63,17 @@ test('招待コードが無いときは、その文を出し、作るボタン�
     expect(screen.getByRole('button', { name: '招待コードを作る' })).toBeTruthy();
 });
 
-test('招待コードごとに写しのボタンを出し、作った後の文を出す', () => {
-    page.flash = { status: '招待コードを作りました。' };
+/** 送った要求の応答に flash が届いたとき（Inertia が送るときに渡した onFlash を呼ぶ）を真似る */
+function deliverFlash(status: string) {
+    const options = page.post.mock.lastCall?.[1] as
+        { onFlash?: (flash: unknown) => void } | undefined;
+    expect(options?.onFlash).toBeTypeOf('function');
+    act(() => options?.onFlash?.({ status }));
+}
+
+// 3-5b2 の一覧の1・2：招待コードを作った後の知らせは、知らせの部品で出し、約5秒で消える
+test('招待コードごとにコピーのボタンを出し、作った後の知らせを約5秒出す', () => {
+    vi.useFakeTimers();
     render(
         <Admin
             invitationCodes={[
@@ -74,9 +84,21 @@ test('招待コードごとに写しのボタンを出し、作った後の文�
         />,
     );
 
-    expect(screen.getByText('招待コードを作りました。')).toBeTruthy();
     expect(screen.getByText('abcdefgh1234')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: '写す' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: '招待コードをコピー' })).toHaveLength(2);
+
+    const status = document.querySelector('[data-slot="status-message"]');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: '招待コードを作る' }));
+    deliverFlash('招待コードを作りました。');
+    expect(status?.textContent).toBe('招待コードを作りました。');
+
+    act(() => vi.advanceTimersByTime(STATUS_MESSAGE_MS - 1));
+    expect(status?.textContent).toBe('招待コードを作りました。');
+    act(() => vi.advanceTimersByTime(1));
+    expect(status?.textContent).toBe('');
+    vi.useRealTimers();
 });
 
 test('利用者の一覧は、列の見出しと値を日本語で出す', () => {
@@ -184,7 +206,7 @@ test('招待コードを作っている間は、招待コードを作るボタ�
     render(<Admin invitationCodes={[]} users={[userRow()]} />);
 
     fireEvent.click(screen.getByRole('button', { name: '招待コードを作る' }));
-    expect(page.post).toHaveBeenCalledWith('/admin/invitation-codes');
+    expect(page.post.mock.calls[0]?.[0]).toBe('/admin/invitation-codes');
     expect(buttonDisabled('招待コードを作る')).toBe(true);
     expect(buttonDisabled('仮のパスワードを出す')).toBe(true);
 
@@ -211,8 +233,9 @@ test('仮のパスワードを出している間は、招待コードを作る�
 
 // 3-5b4 の一覧の4・3：招待コードを作るボタンは頭の行で見出しの右、見出しの下はすぐ知らせと一覧
 test('招待コードの区画は、頭の行に見出しと「招待コードを作る」が並び、その下に知らせと一覧が来る', () => {
-    page.flash = { status: '招待コードを作りました。' };
     render(<Admin invitationCodes={[{ code: 'abcd1234', createdAt: '2026-12-25' }]} users={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: '招待コードを作る' }));
+    deliverFlash('招待コードを作りました。');
 
     const region = screen.getByRole('region', { name: 'まだ使われていない招待コード' });
     const heading = within(region).getByRole('heading', { level: 2 });
@@ -234,22 +257,25 @@ test('招待コードの区画は、頭の行に見出しと「招待コード�
 });
 
 // 3-3c の一覧の1（画面の側）
-test('発行の直後は、仮のパスワードを区切らずに等幅で見せ、写しのボタンと注意を添える', () => {
+test('発行の直後は、仮のパスワードを区切らずに等幅で見せ、コピーのボタンと注意を添える', () => {
     page.flash = { temporaryPassword: { loginId: 'taro', value: 'abcd1234efgh5678' } };
     render(<Admin invitationCodes={[]} users={[userRow()]} />);
 
-    const value = screen.getByLabelText('仮のパスワード');
-    expect(value.textContent).toBe('abcd1234efgh5678');
+    // 値の枠の中に値があり、すぐ右にコピーのボタンがある
+    const value = screen.getByText('abcd1234efgh5678');
     expect(value.className).toContain('font-mono');
+    expect(value.nextElementSibling?.querySelector('button')).toBe(
+        screen.getByRole('button', { name: '仮のパスワードをコピー' }),
+    );
     expect(screen.getByText('taro さんの仮のパスワード')).toBeTruthy();
     expect(screen.getByText(/この値は二度と表示されません。/)).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: '写す' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: '仮のパスワードをコピー' })).toHaveLength(1);
 });
 
 test('flash に仮のパスワードが無ければ（読み込み直したとき）、値を出さない', () => {
     render(<Admin invitationCodes={[]} users={[userRow()]} />);
 
-    expect(screen.queryByLabelText('仮のパスワード')).toBeNull();
+    expect(screen.queryByRole('button', { name: '仮のパスワードをコピー' })).toBeNull();
 });
 
 // 3-3c の一覧の9（画面の側）

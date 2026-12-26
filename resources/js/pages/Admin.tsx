@@ -1,8 +1,9 @@
 import { useForm, usePage } from '@inertiajs/react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { CopyButton } from '@/components/copy-button';
+import { CopyableValue } from '@/components/copyable-value';
 import { Section } from '@/components/section';
+import { StatusMessage, useStatusMessage } from '@/components/status-message';
 import { Button } from '@/components/ui/button';
 import { useVisitInProgress } from '@/lib/use-visit-in-progress';
 
@@ -54,13 +55,14 @@ function formatIssuedAt(iso: string): string {
 }
 
 /**
- * 管理者の画面。招待コードを作る・写すことと、利用者の一覧（ゲストを除く）と、仮のパスワードの発行を1つの画面にする
+ * 管理者の画面。招待コードを作る・コピーすることと、利用者の一覧（ゲストを除く）と、仮のパスワードの発行を1つの画面にする
  */
 export default function Admin({ invitationCodes, users }: AdminProps) {
     const { flash } = usePage();
-    const status = typeof flash.status === 'string' ? flash.status : null;
     const issued = issuedTemporaryPassword(flash.temporaryPassword);
     const invitationForm = useForm({});
+    // 招待コードを作った結果の知らせ（約5秒で消える。プロフィールと同じ形）
+    const { message, show } = useStatusMessage();
     const temporaryPasswordForm = useForm({});
     // この画面で送るのは1つずつ。どれかを送っている間は、ほかの送るボタンも止め、送る関数も何もしない
     // （新しい送信は前の送信を打ち切り、前の知らせが欠けるため）
@@ -70,7 +72,10 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
         if (visitInProgress) {
             return;
         }
-        invitationForm.post('/admin/invitation-codes');
+        invitationForm.post('/admin/invitation-codes', {
+            // 結果の知らせは、送った要求ごとの flash（onFlash）で受け、届くたびに出し直す
+            onFlash: (flash) => show(flash.status),
+        });
     };
 
     // 確かめの窓で「発行する」を選んだときに、その利用者の発行を送る
@@ -98,16 +103,15 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                     </Button>
                 }
             >
-                {status !== null && <p className="text-sm text-success">{status}</p>}
+                <StatusMessage message={message} />
                 {invitationCodes.length === 0 ? (
                     <p className="text-sm">まだ使われていない招待コードはありません。</p>
                 ) : (
                     <ul className="flex flex-col gap-2">
                         {invitationCodes.map((row) => (
                             <li key={row.code} className="flex flex-wrap items-center gap-3">
-                                <span className="font-mono">{row.code}</span>
+                                <CopyableValue value={row.code} label="招待コード" />
                                 <span className="text-sm">{row.createdAt ?? ''}</span>
-                                <CopyButton text={row.code} />
                             </li>
                         ))}
                     </ul>
@@ -118,12 +122,7 @@ export default function Admin({ invitationCodes, users }: AdminProps) {
                 {issued !== null && (
                     <div className="flex flex-col gap-2 rounded-lg border p-3">
                         <p className="text-sm">{issued.loginId} さんの仮のパスワード</p>
-                        <p className="font-mono text-lg" aria-label="仮のパスワード">
-                            {issued.value}
-                        </p>
-                        <div>
-                            <CopyButton text={issued.value} />
-                        </div>
+                        <CopyableValue value={issued.value} label="仮のパスワード" />
                         <p className="text-sm font-medium text-destructive">
                             この値は二度と表示されません。前から本人と結びついている連絡の道で、その場で本人に渡し、すぐに変えてもらってください。
                         </p>

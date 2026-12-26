@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import Login from '@/pages/Login';
@@ -18,10 +18,19 @@ test('ログインの画面に「パスワードを忘れたとき」の入口�
     );
 });
 
-test('ログインの画面に、再設定の後の知らせが出る', () => {
+// 3-5b2 の一覧の1・2：画面に移ってきたときの知らせは、知らせの部品の置き場所に出て、消えない
+test('ログインの画面に、再設定の後の知らせが、知らせの部品の帯で出て、時間が経っても消えない', () => {
+    vi.useFakeTimers();
     render(<Login status="新しいパスワードでログインしてください。" />);
 
-    expect(screen.getByText('新しいパスワードでログインしてください。')).toBeTruthy();
+    const status = document.querySelector('[data-slot="status-message"]');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toBe('新しいパスワードでログインしてください。');
+    expect(status?.firstElementChild?.className.split(' ')).toContain('bg-success-bg');
+
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(status?.textContent).toBe('新しいパスワードでログインしてください。');
+    vi.useRealTimers();
 });
 
 test('再設定の画面に、ログインの画面へ戻る入口がある', () => {

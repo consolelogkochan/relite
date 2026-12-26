@@ -36,3 +36,18 @@ test('lg の主のボタンは、主の色の上の文字の色を保ち、字�
     expect(classes).not.toContain('text-sm');
     expect(classes).not.toContain('text-body');
 });
+
+// 3-5b2 の一覧の6：アイコンの段も icon-sm < icon（40px。default と同じ高さ）< icon-lg（44px。lg と同じ高さ）
+test('アイコンの段は icon-sm（28px）< icon（40px）< icon-lg（44px）', () => {
+    render(
+        <>
+            <Button size="icon-sm" aria-label="小さい" />
+            <Button size="icon" aria-label="ふつう" />
+            <Button size="icon-lg" aria-label="大きい" />
+        </>,
+    );
+
+    expect(classesOf('小さい')).toContain('size-7');
+    expect(classesOf('ふつう')).toContain('size-10');
+    expect(classesOf('大きい')).toContain('size-11');
+});

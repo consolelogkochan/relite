@@ -57,6 +57,8 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
     --color-success: var(--success);
+    --color-success-bg: var(--success-bg);
+    --color-success-border: var(--success-border);
     --color-label: var(--label);
     --color-link: var(--link);
     --color-link-hover: var(--link-hover);
@@ -120,6 +122,8 @@
     --base-indigo-800: #3730a3;
     --base-indigo-900: #312e81;
     --base-red-600: #dc2626;
+    --base-green-50: #f0fdf4;
+    --base-green-200: #bbf7d0;
     --base-green-700: #15803d;
 
     /* 英字は Inter（npm の部品。ビルドの出力に入る）、日本語は OS に入っている字 */
@@ -154,7 +158,9 @@
     --accent: var(--base-gray-100); /* メニューの項目の選択中 */
     --accent-foreground: var(--base-gray-900);
     --destructive: var(--base-red-600); /* 誤り */
-    --success: var(--base-green-700); /* うまくいった知らせ */
+    --success: var(--base-green-700); /* うまくいった知らせ（文字） */
+    --success-bg: var(--base-green-50); /* うまくいった知らせの帯の地 */
+    --success-border: var(--base-green-200); /* うまくいった知らせの帯の枠 */
     --label: var(--base-gray-700); /* 入力欄のラベル */
     --link: var(--base-indigo-700); /* 文の中のリンク */
     --link-hover: var(--base-indigo-900);
@@ -173,7 +179,7 @@
 
 /*
  * 暗い表示の目的別の層。今は .dark を付ける処理が無く、使われていない。3-5c で作り直す（中身は shadcn の初めの値のまま）。
- * 3-5a・3-5b で足した目的の名前（success・label・link・link-hover・avatar・avatar-foreground・overlay）は、ここには置いていない（3-5c で決める）
+ * 3-5a・3-5b で足した目的の名前（success・success-bg・success-border・label・link・link-hover・avatar・avatar-foreground・overlay）は、ここには置いていない（3-5c で決める）
  */
 .dark {
     --background: oklch(0.145 0 0);

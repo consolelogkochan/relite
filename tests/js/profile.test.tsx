@@ -45,7 +45,7 @@ function renderProfile() {
 }
 
 // 一覧の2・6（画面の側）
-test('プロフィールの画面に、ログインID・表示の名前・共有ID と写しのボタンがある', () => {
+test('プロフィールの画面に、ログインID・表示の名前・共有ID とコピーのボタンがある', () => {
     renderProfile();
 
     // 値は、その区画（見出しを名前とする区画）の中にある
@@ -56,10 +56,18 @@ test('プロフィールの画面に、ログインID・表示の名前・共有
     expect(
         within(screen.getByRole('region', { name: '共有ID' })).getByText('abcdef123456'),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: '写す' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '共有IDをコピー' })).toBeTruthy();
     // 3-5a で、戻る入口は外枠のヘッダーの「ReLite」に移した（tests/js/layouts.test.tsx）
     expect(screen.queryByRole('link', { name: 'ログインの後の画面へ戻る' })).toBeNull();
 });
+
+/** 知らせの部品の置き場所（role="status"。コピーのボタンの結果の置き場所とは別） */
+function statusMessage() {
+    const status = document.querySelector<HTMLElement>('[data-slot="status-message"]');
+    expect(status?.getAttribute('role')).toBe('status');
+
+    return status as HTMLElement;
+}
 
 /** 送った要求の応答に flash が届いたとき（Inertia が送るときに渡した onFlash を呼ぶ）を真似る */
 function deliverFlash(visit: MockInstance<typeof router.visit>, status: string) {
@@ -73,9 +81,7 @@ test('名前の変更の知らせは、届くたびに出し直し、約5秒で�
     vi.useFakeTimers();
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     renderProfile();
-    const status = screen.getByText(
-        (_, element) => element?.getAttribute('role') === 'status' && element.tagName === 'P',
-    );
+    const status = statusMessage();
     expect(status.textContent).toBe('');
 
     fireEvent.click(screen.getByRole('button', { name: '名前を変える' }));
@@ -102,9 +108,7 @@ test('共有ID の作り直しの知らせも、届くたびに出し直し、�
     vi.useFakeTimers();
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     renderProfile();
-    const status = screen.getByText(
-        (_, element) => element?.getAttribute('role') === 'status' && element.tagName === 'P',
-    );
+    const status = statusMessage();
 
     regenerateThroughDialog();
     deliverFlash(visit, '共有IDを作り直しました。前の共有IDは、もう使えません。');

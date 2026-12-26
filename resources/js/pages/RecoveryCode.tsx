@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { CopyButton } from '@/components/copy-button';
+import { CopyableValue } from '@/components/copyable-value';
 import { Button } from '@/components/ui/button';
 
 type RecoveryCodeProps = {
@@ -23,16 +23,10 @@ export default function RecoveryCode({ next }: RecoveryCodeProps) {
                     <p className="text-sm">
                         パスワードを忘れたときに、この回復コードで再設定します。安全な場所に控えてください。
                     </p>
-                    <p
-                        className="rounded-lg border border-input px-3 py-2 text-center font-mono text-lg"
-                        aria-label="回復コード"
-                    >
-                        {code}
-                    </p>
+                    <CopyableValue value={code} label="回復コード" />
                     <p className="text-sm font-medium text-destructive">
                         この画面を離れると二度と見られません。
                     </p>
-                    <CopyButton text={code} />
                 </>
             ) : (
                 <p className="text-sm">

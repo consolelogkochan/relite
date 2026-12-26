@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 
 import { Field } from '@/components/field';
 import { PasswordField } from '@/components/password-field';
+import { StatusMessage } from '@/components/status-message';
 import { Button } from '@/components/ui/button';
 import { submitOnEnter } from '@/lib/ime';
 
@@ -29,7 +30,8 @@ export default function Login({ status }: LoginProps) {
     return (
         <>
             <h1 className="text-panel-title font-bold">ログイン</h1>
-            {status !== null && <p className="text-sm text-success">{status}</p>}
+            {/* 画面に移ってきたときの知らせ（再設定の後など）。消さない */}
+            <StatusMessage text={status} />
             <form
                 onSubmit={onSubmit}
                 onKeyDown={(event) => submitOnEnter(event, submit)}

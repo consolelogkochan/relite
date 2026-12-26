@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { CopyButton } from '@/components/copy-button';
+import { CopyableValue } from '@/components/copyable-value';
 import { Field } from '@/components/field';
 import { PasswordChangeForm } from '@/components/password-change-form';
 import { Section } from '@/components/section';
@@ -21,7 +21,7 @@ type ProfileProps = {
 };
 
 /**
- * プロフィールの画面。ログインID を見る、表示の名前を変える、共有ID を見る・写す・作り直す、パスワードを変える。
+ * プロフィールの画面。ログインID を見る、表示の名前を変える、共有ID を見る・コピーする・作り直す、パスワードを変える。
  * 今のパスワードで確かめ直すのは、パスワードの変更だけ
  */
 export default function Profile({ loginId, shareId, requiresCurrentPassword }: ProfileProps) {
@@ -101,10 +101,7 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
             </Section>
 
             <Section title="共有ID">
-                <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-lg">{shareId}</span>
-                    <CopyButton text={shareId} />
-                </div>
+                <CopyableValue value={shareId} label="共有ID" />
                 <div>
                     <ConfirmDialog
                         title="共有IDを作り直しますか？"
