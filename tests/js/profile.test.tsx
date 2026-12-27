@@ -8,6 +8,7 @@ import { STATUS_MESSAGE_MS } from '@/components/status-message';
 import Profile from '@/pages/Profile';
 
 import { finishVisit, startVisit } from './support/inertia-visit';
+import { INPUT_HINTS } from './support/input-hints';
 
 const page = vi.hoisted(() => ({
     flash: {} as Record<string, unknown>,
@@ -19,7 +20,10 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 
     return {
         ...actual,
-        usePage: () => ({ flash: page.flash, props: { auth: { user: { name: '太郎' } } } }),
+        usePage: () => ({
+            flash: page.flash,
+            props: { auth: { user: { name: '太郎' } }, inputHints: INPUT_HINTS },
+        }),
         Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
             <a href={href}>{children}</a>
         ),
@@ -52,7 +56,9 @@ test('プロフィールの画面に、ログインID・表示の名前・共有
     expect(
         within(screen.getByRole('region', { name: 'ログインID' })).getByText('taro'),
     ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('表示の名前（50文字まで）').value).toBe('太郎');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: '表示の名前' }).value).toBe(
+        '太郎',
+    );
     expect(
         within(screen.getByRole('region', { name: '共有ID' })).getByText('abcdef123456'),
     ).toBeTruthy();
@@ -142,7 +148,7 @@ test('名前を変えるボタンで、PUT /profile/name に新しい名前を�
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     renderProfile();
 
-    fireEvent.change(screen.getByLabelText('表示の名前（50文字まで）'), {
+    fireEvent.change(screen.getByRole('textbox', { name: '表示の名前' }), {
         target: { value: '花子' },
     });
     fireEvent.click(screen.getByRole('button', { name: '名前を変える' }));
@@ -188,7 +194,7 @@ test('プロフィールの画面のパスワードの変更は、今のパス�
     renderProfile();
 
     expect(screen.getByLabelText<HTMLInputElement>('今のパスワード').type).toBe('password');
-    expect(screen.getByLabelText('新しいパスワード（8文字以上）')).toBeTruthy();
+    expect(screen.getByLabelText('新しいパスワード')).toBeTruthy();
     expect(screen.getByLabelText('新しいパスワード（確認）')).toBeTruthy();
     expect(screen.getByText(/回復コードも新しく作り直します/)).toBeTruthy();
     expect(screen.getByText(/全部の端末からログアウトする/)).toBeTruthy();
@@ -210,7 +216,7 @@ test('変える部品は、今のパスワードを尋ねないときは欄も�
 
     expect(screen.queryByLabelText('今のパスワード')).toBeNull();
     expect(screen.queryByText(/回復コードも新しく作り直します/)).toBeNull();
-    expect(screen.getByLabelText('新しいパスワード（8文字以上）')).toBeTruthy();
+    expect(screen.getByLabelText('新しいパスワード')).toBeTruthy();
 });
 
 // 一覧の19（画面の側）
@@ -219,11 +225,12 @@ test('プロフィールの欄で、変換中の Enter では送らず、ふつ�
     renderProfile();
 
     for (const [label, url] of [
-        ['表示の名前（50文字まで）', '/profile/name'],
+        ['表示の名前', '/profile/name'],
         ['今のパスワード', '/password/change'],
     ] as const) {
         visit.mockClear();
-        const input = screen.getByLabelText(label);
+        // 区画も見出しを名前に持つので、入力欄に絞って探す
+        const input = screen.getByLabelText(label, { selector: 'input' });
 
         fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
         expect(visit).not.toHaveBeenCalled();
@@ -261,13 +268,13 @@ test('送っている間に、名前の欄やパスワードの欄で Enter を�
     renderProfile();
     const sending = startVisit({ url: '/profile/share-id', method: 'post' });
 
-    fireEvent.keyDown(screen.getByLabelText('表示の名前（50文字まで）'), { key: 'Enter' });
-    fireEvent.keyDown(screen.getByLabelText('新しいパスワード（8文字以上）'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '表示の名前' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText('新しいパスワード'), { key: 'Enter' });
     expect(visit).not.toHaveBeenCalled();
 
     // 送り終わった後は、Enter で送る
     finishVisit(sending);
-    fireEvent.keyDown(screen.getByLabelText('表示の名前（50文字まで）'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '表示の名前' }), { key: 'Enter' });
     expect(visit).toHaveBeenCalledTimes(1);
     expect(visit.mock.calls[0]?.[0]).toBe('/profile/name');
 });

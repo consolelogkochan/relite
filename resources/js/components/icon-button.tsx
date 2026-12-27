@@ -17,6 +17,8 @@ type IconButtonProps = {
     /** アイコン（lucide の部品）。読み上げには label を使う */
     icon: ReactNode;
     onClick: () => void;
+    /** 操作する相手の要素の id（aria-controls に渡る）。例：パスワードの目のボタンが指す入力欄の id */
+    controlsId?: string;
 };
 
 /**
@@ -28,7 +30,7 @@ type IconButtonProps = {
  * 浮かぶ説明の決まり（待ち時間）を持つ TooltipProvider は、この部品の中に置く。浮かぶ説明を使うのは
  * この部品だけで、ページや外枠に置かなくても、どの画面でもテストでも同じ待ち時間で動くため
  */
-export function IconButton({ label, tooltip, icon, onClick }: IconButtonProps) {
+export function IconButton({ label, tooltip, icon, onClick, controlsId }: IconButtonProps) {
     return (
         <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
             <Tooltip>
@@ -38,6 +40,7 @@ export function IconButton({ label, tooltip, icon, onClick }: IconButtonProps) {
                         variant="ghost"
                         size="icon"
                         aria-label={label}
+                        aria-controls={controlsId}
                         onClick={onClick}
                     >
                         {icon}

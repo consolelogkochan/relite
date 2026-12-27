@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Rules\DisplayName;
+use App\Rules\LoginId;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,7 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name' => DisplayName::rules(),
-            'login_id' => ['required', 'string', 'min:3', 'max:30', 'regex:/\A[a-z0-9_-]+\z/', 'unique:users,login_id'],
+            'login_id' => [...LoginId::rules(), 'unique:users,login_id'],
             'password' => ['required', 'confirmed', Password::defaults()],
             // 招待コードは二重に守る。ここで「存在し、まだ使われていない」を見て、ほかの欄の誤りと一緒に返す。
             // 同時に同じコードで登録したときは、RegisterController がトランザクションの中で鍵を掛けて読み直し、最後の関所になる。

@@ -25,7 +25,7 @@ type ProfileProps = {
  * 今のパスワードで確かめ直すのは、パスワードの変更だけ
  */
 export default function Profile({ loginId, shareId, requiresCurrentPassword }: ProfileProps) {
-    const { auth } = usePage<SharedProps>().props;
+    const { auth, inputHints } = usePage<SharedProps>().props;
     const name = auth.user?.name ?? '';
     // 終わったことの知らせは、送った要求ごとの flash（onFlash）で受け、届くたびに出し直す
     const { message, show } = useStatusMessage();
@@ -86,7 +86,8 @@ export default function Profile({ loginId, shareId, requiresCurrentPassword }: P
                 >
                     <Field
                         id="name"
-                        label="表示の名前（50文字まで）"
+                        label="表示の名前"
+                        hint={inputHints.displayName}
                         autoComplete="nickname"
                         value={nameForm.data.name}
                         onChange={(event) => nameForm.setData('name', event.target.value)}

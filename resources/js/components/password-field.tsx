@@ -1,52 +1,54 @@
 import { Eye, EyeOff } from 'lucide-react';
-import type { InputHTMLAttributes } from 'react';
 
+import { FieldFrame, INPUT_CLASS, type FieldInputProps } from '@/components/field-frame';
+import { IconButton } from '@/components/icon-button';
 import { usePasswordVisibility } from '@/lib/use-password-visibility';
 
-type PasswordFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+type PasswordFieldProps = FieldInputProps & {
     id: string;
     label: string;
+    /** ラベルの横に出す案内の文 */
+    hint?: string;
     error?: string;
 };
 
 /**
- * 目のボタンで見せるか隠すかを切り替えられるパスワードの欄（ラベル・入力欄・誤りの文の形は Field と同じ）。
+ * 目のボタンで見せるか隠すかを切り替えられるパスワードの欄（ラベル・案内の文・誤りの文の形とつなぎは FieldFrame）。
+ * 目のボタンはアイコンだけのボタン（IconButton）で、入力欄の右の内側に置く（40px で、入力欄の高さと同じ）。
  * 目の絵は今の状態を表す（見えているときは開いた目、隠れているときは閉じた目）。
- * 読み上げの名前は、押すと何が起きるかを伝える（「パスワードを表示」「パスワードを隠す」）。
- * ボタンは type="button" なので、押してもフォームは送られない
+ * 読み上げの名前は、押すと何が起きるかを伝える（「パスワードを表示」「パスワードを隠す」）。浮かぶ説明は「表示」「隠す」。
+ * ボタンは aria-controls で入力欄を指す。type="button" なので、押してもフォームは送られない
  */
-export function PasswordField({ id, label, error, ...input }: PasswordFieldProps) {
+export function PasswordField({ id, label, hint, error, ...input }: PasswordFieldProps) {
     const { visible, toggle } = usePasswordVisibility();
 
     return (
-        <div className="flex flex-col gap-1">
-            <label htmlFor={id} className="text-sm font-medium text-label">
-                {label}
-            </label>
-            <div className="relative">
-                <input
-                    id={id}
-                    name={id}
-                    type={visible ? 'text' : 'password'}
-                    className="w-full h-10 rounded-lg border border-input bg-card px-3 text-sm aria-invalid:border-destructive pr-10"
-                    aria-invalid={error !== undefined}
-                    {...input}
-                />
-                <button
-                    type="button"
-                    onClick={toggle}
-                    aria-label={visible ? 'パスワードを隠す' : 'パスワードを表示'}
-                    aria-controls={id}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 rounded-r-lg text-muted-foreground"
-                >
-                    {visible ? (
-                        <Eye aria-hidden="true" data-icon="eye" className="size-4" />
-                    ) : (
-                        <EyeOff aria-hidden="true" data-icon="eye-off" className="size-4" />
-                    )}
-                </button>
-            </div>
-            {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
-        </div>
+        <FieldFrame id={id} label={label} hint={hint} error={error}>
+            {(connection) => (
+                <div className="relative">
+                    <input
+                        {...input}
+                        {...connection}
+                        type={visible ? 'text' : 'password'}
+                        className={`${INPUT_CLASS} pr-10`}
+                    />
+                    <div className="absolute inset-y-0 right-0">
+                        <IconButton
+                            label={visible ? 'パスワードを隠す' : 'パスワードを表示'}
+                            tooltip={visible ? '隠す' : '表示'}
+                            icon={
+                                visible ? (
+                                    <Eye aria-hidden="true" data-icon="eye" />
+                                ) : (
+                                    <EyeOff aria-hidden="true" data-icon="eye-off" />
+                                )
+                            }
+                            onClick={toggle}
+                            controlsId={id}
+                        />
+                    </div>
+                </div>
+            )}
+        </FieldFrame>
     );
 }

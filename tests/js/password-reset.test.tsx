@@ -1,9 +1,22 @@
+import * as inertia from '@inertiajs/react';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import Login from '@/pages/Login';
 import PasswordReset from '@/pages/PasswordReset';
+
+import { INPUT_HINTS } from './support/input-hints';
+
+// usePage だけを差し替え、共有データの案内の文を渡す（useForm と router は本物）
+vi.mock('@inertiajs/react', async (importOriginal) => {
+    const actual = await importOriginal<typeof inertia>();
+
+    return {
+        ...actual,
+        usePage: () => ({ flash: {}, props: { auth: { user: null }, inputHints: INPUT_HINTS } }),
+    };
+});
 
 afterEach(() => {
     cleanup();
@@ -44,9 +57,7 @@ test('再設定の画面に、ログインの画面へ戻る入口がある', ()
 test('再設定の画面のパスワードの2つの欄は、目のボタンつきの欄（PasswordField）', () => {
     render(<PasswordReset />);
 
-    expect(screen.getByLabelText<HTMLInputElement>('新しいパスワード（8文字以上）').type).toBe(
-        'password',
-    );
+    expect(screen.getByLabelText<HTMLInputElement>('新しいパスワード').type).toBe('password');
     expect(screen.getByLabelText<HTMLInputElement>('新しいパスワード（確認）').type).toBe(
         'password',
     );
@@ -56,7 +67,7 @@ test('再設定の画面のパスワードの2つの欄は、目のボタンつ�
 test('再設定の画面で、変換中の Enter では送らず、ふつうの Enter では送る', () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     render(<PasswordReset />);
-    const recoveryCode = screen.getByLabelText('回復コード（ハイフンは入れても入れなくてもよい）');
+    const recoveryCode = screen.getByLabelText('回復コード');
 
     fireEvent.keyDown(recoveryCode, { key: 'Enter', isComposing: true });
     expect(visit).not.toHaveBeenCalled();

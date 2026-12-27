@@ -1,12 +1,14 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Field } from '@/components/field';
 import { PasswordField } from '@/components/password-field';
 import { Button } from '@/components/ui/button';
 import { submitOnEnter } from '@/lib/ime';
+import type { SharedProps } from '@/types';
 
 export default function Register() {
+    const { inputHints } = usePage<SharedProps>().props;
     const { data, setData, post, processing, errors } = useForm({
         invitation_code: '',
         login_id: '',
@@ -45,7 +47,8 @@ export default function Register() {
                 />
                 <Field
                     id="login_id"
-                    label="ログインID（半角の英小文字・数字・_・-、3〜30文字）"
+                    label="ログインID"
+                    hint={inputHints.loginId}
                     autoComplete="username"
                     value={data.login_id}
                     onChange={(event) => setData('login_id', event.target.value)}
@@ -53,7 +56,8 @@ export default function Register() {
                 />
                 <Field
                     id="name"
-                    label="表示の名前（50文字まで）"
+                    label="表示の名前"
+                    hint={inputHints.displayName}
                     autoComplete="nickname"
                     value={data.name}
                     onChange={(event) => setData('name', event.target.value)}
@@ -61,7 +65,8 @@ export default function Register() {
                 />
                 <PasswordField
                     id="password"
-                    label="パスワード（8文字以上）"
+                    label="パスワード"
+                    hint={inputHints.password}
                     autoComplete="new-password"
                     value={data.password}
                     onChange={(event) => setData('password', event.target.value)}

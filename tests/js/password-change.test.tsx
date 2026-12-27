@@ -1,8 +1,21 @@
+import * as inertia from '@inertiajs/react';
 import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import PasswordChange from '@/pages/PasswordChange';
+
+import { INPUT_HINTS } from './support/input-hints';
+
+// usePage だけを差し替え、共有データの案内の文を渡す（useForm と router は本物）
+vi.mock('@inertiajs/react', async (importOriginal) => {
+    const actual = await importOriginal<typeof inertia>();
+
+    return {
+        ...actual,
+        usePage: () => ({ flash: {}, props: { auth: { user: null }, inputHints: INPUT_HINTS } }),
+    };
+});
 
 afterEach(() => {
     cleanup();
@@ -13,9 +26,7 @@ afterEach(() => {
 test('変える画面は、新しいパスワードと確認の2つの欄（目のボタンつき）だけで、今のパスワードの欄が無い', () => {
     render(<PasswordChange />);
 
-    expect(screen.getByLabelText<HTMLInputElement>('新しいパスワード（8文字以上）').type).toBe(
-        'password',
-    );
+    expect(screen.getByLabelText<HTMLInputElement>('新しいパスワード').type).toBe('password');
     expect(screen.getByLabelText<HTMLInputElement>('新しいパスワード（確認）').type).toBe(
         'password',
     );
@@ -35,7 +46,7 @@ test('変える画面に、ログアウトのボタンがある', () => {
 test('変える画面で、変換中の Enter では送らず、ふつうの Enter では送る', () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     render(<PasswordChange />);
-    const password = screen.getByLabelText('新しいパスワード（8文字以上）');
+    const password = screen.getByLabelText('新しいパスワード');
 
     fireEvent.keyDown(password, { key: 'Enter', isComposing: true });
     expect(visit).not.toHaveBeenCalled();

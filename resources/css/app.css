@@ -60,6 +60,7 @@
     --color-success-bg: var(--success-bg);
     --color-success-border: var(--success-border);
     --color-label: var(--label);
+    --color-hint: var(--hint);
     --color-link: var(--link);
     --color-link-hover: var(--link-hover);
     --color-avatar: var(--avatar);
@@ -103,7 +104,7 @@
 
     --container-app: 65rem; /* 1040px。ログインの後のヘッダーと中身 */
     --container-profile: 38.75rem; /* 620px。プロフィールの区画の箱 */
-    --container-panel: 26.25rem; /* 420px。ログインの前の箱 */
+    --container-panel: 32.5rem; /* 520px。ログインの前の箱（案内の文をラベルの横に1行で置くため。判断71） */
 }
 
 /* 基礎の層（値） */
@@ -113,6 +114,7 @@
     --base-gray-100: #f4f4f5;
     --base-gray-200: #e4e4e7;
     --base-gray-300: #d4d4d8;
+    --base-gray-500: #71717a;
     --base-gray-600: #52525b;
     --base-gray-700: #3f3f46;
     --base-gray-900: #18181b;
@@ -162,6 +164,7 @@
     --success-bg: var(--base-green-50); /* うまくいった知らせの帯の地 */
     --success-border: var(--base-green-200); /* うまくいった知らせの帯の枠 */
     --label: var(--base-gray-700); /* 入力欄のラベル */
+    --hint: var(--base-gray-500); /* 入力欄の案内の文（ラベルより薄く。白い地との比 4.83:1） */
     --link: var(--base-indigo-700); /* 文の中のリンク */
     --link-hover: var(--base-indigo-900);
     --avatar: var(--base-indigo-100); /* アバターの器の地 */
@@ -179,7 +182,7 @@
 
 /*
  * 暗い表示の目的別の層。今は .dark を付ける処理が無く、使われていない。3-5c で作り直す（中身は shadcn の初めの値のまま）。
- * 3-5a・3-5b で足した目的の名前（success・success-bg・success-border・label・link・link-hover・avatar・avatar-foreground・overlay）は、ここには置いていない（3-5c で決める）
+ * 3-5a・3-5b で足した目的の名前（success・success-bg・success-border・label・hint・link・link-hover・avatar・avatar-foreground・overlay）は、ここには置いていない（3-5c で決める）
  */
 .dark {
     --background: oklch(0.145 0 0);

@@ -14,6 +14,8 @@ import RecoveryCode from '@/pages/RecoveryCode';
 import Register from '@/pages/Register';
 import Welcome from '@/pages/Welcome';
 
+import { INPUT_HINTS } from './support/input-hints';
+
 const page = vi.hoisted(() => ({
     user: { name: '太郎' } as { name: string } | null,
     canOpenAdmin: false,
@@ -29,6 +31,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
             flash: {},
             props: {
                 auth: { user: page.user },
+                inputHints: INPUT_HINTS,
                 // サーバーは管理者にだけキーを足す（管理者でない人にはキーが無い）
                 ...(page.canOpenAdmin ? { canOpenAdmin: true } : {}),
             },

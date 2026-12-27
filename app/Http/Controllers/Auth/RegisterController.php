@@ -46,7 +46,7 @@ class RegisterController extends Controller
 
             if ($invitation === null || $invitation->isUsed()) {
                 throw ValidationException::withMessages([
-                    'invitation_code' => __('auth.invitation_unusable'),
+                    'invitation_code' => __('validation.custom.invitation_code.exists'),
                 ]);
             }
 

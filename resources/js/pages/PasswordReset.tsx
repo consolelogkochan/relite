@@ -1,13 +1,15 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Field } from '@/components/field';
 import { PasswordField } from '@/components/password-field';
 import { Button } from '@/components/ui/button';
 import { submitOnEnter } from '@/lib/ime';
+import type { SharedProps } from '@/types';
 
 /** 回復コードでパスワードを再設定する画面 */
 export default function PasswordReset() {
+    const { inputHints } = usePage<SharedProps>().props;
     const { data, setData, post, processing, errors } = useForm({
         login_id: '',
         recovery_code: '',
@@ -53,7 +55,8 @@ export default function PasswordReset() {
                 />
                 <Field
                     id="recovery_code"
-                    label="回復コード（ハイフンは入れても入れなくてもよい）"
+                    label="回復コード"
+                    hint={inputHints.recoveryCode}
                     autoComplete="off"
                     value={data.recovery_code}
                     onChange={(event) => setData('recovery_code', event.target.value)}
@@ -61,7 +64,8 @@ export default function PasswordReset() {
                 />
                 <PasswordField
                     id="password"
-                    label="新しいパスワード（8文字以上）"
+                    label="新しいパスワード"
+                    hint={inputHints.password}
                     autoComplete="new-password"
                     value={data.password}
                     onChange={(event) => setData('password', event.target.value)}

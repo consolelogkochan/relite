@@ -1,10 +1,11 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { PasswordField } from '@/components/password-field';
 import { Button } from '@/components/ui/button';
 import { submitOnEnter } from '@/lib/ime';
 import { useVisitInProgress } from '@/lib/use-visit-in-progress';
+import type { SharedProps } from '@/types';
 
 type PasswordChangeFormProps = {
     /**
@@ -20,6 +21,7 @@ type PasswordChangeFormProps = {
  * 全部の端末からログアウトして、新しいパスワードでログインし直してもらう
  */
 export function PasswordChangeForm({ requiresCurrentPassword }: PasswordChangeFormProps) {
+    const { inputHints } = usePage<SharedProps>().props;
     const { data, setData, put, errors, reset } = useForm({
         current_password: '',
         password: '',
@@ -68,7 +70,8 @@ export function PasswordChangeForm({ requiresCurrentPassword }: PasswordChangeFo
             )}
             <PasswordField
                 id="password"
-                label="新しいパスワード（8文字以上）"
+                label="新しいパスワード"
+                hint={inputHints.password}
                 autoComplete="new-password"
                 value={data.password}
                 onChange={(event) => setData('password', event.target.value)}
