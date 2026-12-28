@@ -15,9 +15,9 @@
 - 使う技術（決めた。コードはまだ無い）：Laravel 13、Inertia（v3）、React 19、TypeScript、Tailwind CSS 4、shadcn/ui。本番のデータベースは MySQL 8.4。外の AI の入口のログインは Sanctum のトークン
 - 使う技術の出典と理由は `docs/decisions.md` の「2-2 技術の選定」の項
 
-## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b と 2026-12-22、3-5a と 2026-12-24、3-5b1 と 2026-12-25、3-5b4 と 2026-12-26、3-5b2 で直した）
+## 本番（2026-12-02、2-4b。2026-12-06、2-4c と 2026-12-11、3-3c と 2026-12-16、3-4a と 2026-12-19、3-4b と 2026-12-22、3-5a と 2026-12-24、3-5b1 と 2026-12-25、3-5b4 と 2026-12-26、3-5b2 と 2026-12-28、3-5b3 で直した）
 
-置いている版は `r20261226-1`（コミット `6b67b88`。2026-12-26）。サーバーにある版は、`r20261224-1`・`r20261225-1`・`r20261226-1` の3つの見込み（置く手順は今の版を含めて3つを残し、古い版を消す。2026-12-26 は `ls ~/relite/releases` で見ていない。最後に見たのは 2026-12-25 で、`r20261222-1`・`r20261224-1`・`r20261225-1`）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
+置いている版は `r20261227-1`（コミット `842881a`。2026-12-28）。サーバーにある版は、`r20261225-1`・`r20261226-1`・`r20261227-1` の3つ（2026-12-28 に `ls ~/relite/releases` で見た。置く手順は今の版を含めて3つを残し、古い版を消す）。2-4b で手で置いた版 `7fe45fe` は、`r20261211-1` を置いたときの古い版の掃除で消えた。2026-12-11 に、deploy.sh の `migrate` が初めて本番の表を変えた（users に列 `temporary_password_issued_at` を1つ足した）。9-1 の公開まで、Basic 認証で閉じている。置き方は下の「置く手順」、経緯は `docs/decisions.md` の「2-4b サーバーに置く」と「2-4c デプロイの自動化」の項。
 
 ### サーバーの並び
 
@@ -124,7 +124,7 @@
 
 ## コードの構成
 
-2026-12-26、3-5b2 の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順、3-5a で見た目の決まりと外枠、3-5b1 で確かめの窓と部品を足す土台、3-5b4 で区画の部品と1つずつ送る形、3-5b2 で知らせの帯とアイコンだけのボタンと浮かぶ説明を足した。
+2026-12-28、3-5b3 の後の形（`git ls-files` で見た）。2-3 で、Laravel 13 の空のアプリに Inertia・React・TypeScript・Tailwind CSS・shadcn/ui を足した（スターターキットは使っていない）。その後、3-1〜3-4b で利用者と認証とプロフィールとアカウントを消すコマンド、2-4a〜2-4c で CI と置く手順、3-5a で見た目の決まりと外枠、3-5b1 で確かめの窓と部品を足す土台、3-5b4 で区画の部品と1つずつ送る形、3-5b2 で知らせの帯とアイコンだけのボタンと浮かぶ説明、3-5b3 で入力欄の土台と入力欄の案内の文を足した。
 
 ### サーバーの側（Laravel）
 
@@ -134,9 +134,9 @@
   - `Admin/`：管理者の画面（`AdminController`）、招待コードを作る（`InvitationCodeController`）、仮のパスワードを発行する（`TemporaryPasswordController`）
   - `DashboardController`：ログインの後の画面
   - `ProfileController`：プロフィールの画面、表示の名前を変える、共有ID を作り直す（3-4a）
-- ミドルウェア（`app/Http/Middleware/`）：`HandleInertiaRequests`（全部の画面に渡すデータ）、`RequirePasswordChange`（変更の強制の関所。web の組の全部の要求の前に挟み、許す一覧のほかは変える画面へ送る）。登録は `bootstrap/app.php`
+- ミドルウェア（`app/Http/Middleware/`）：`HandleInertiaRequests`（全部の画面に渡すデータ。3-5b3 で、入力欄の案内の文 `inputHints` を足した。サーバーが規則の定数と `lang/ja/hints.php` から文を作る）、`RequirePasswordChange`（変更の強制の関所。web の組の全部の要求の前に挟み、許す一覧のほかは変える画面へ送る）。登録は `bootstrap/app.php`
 - 入力の確かめ（`app/Http/Requests/Auth/`）：登録・ログイン・再設定・パスワードの変更（強制とふだん。ふだんは今のパスワードを照らす）。`app/Http/Requests/Profile/`：表示の名前の変更
-- 入力の規則（`app/Rules/`。3-4a）：`PasswordPolicy`（パスワードの決まり。8〜72文字と使える文字。`AppServiceProvider` の `Password::defaults()` で、登録・再設定・変更の3か所に効かせる）、`PasswordCharacters`（空白を除く半角の英数字と記号だけ）、`DisplayName`（表示の名前。1〜50文字。登録とプロフィールで使う）
+- 入力の規則（`app/Rules/`。3-4a）：`PasswordPolicy`（パスワードの決まり。8〜72文字と使える文字。`AppServiceProvider` の `Password::defaults()` で、登録・再設定・変更の3か所に効かせる）、`PasswordCharacters`（空白を除く半角の英数字と記号だけ）、`DisplayName`（表示の名前。1〜50文字。登録とプロフィールで使う）、`LoginId`（ログインID。3〜30文字、半角の英小文字・数字・`_`・`-`。登録で使う。3-5b3 で `RegisterRequest` の直の規則から移した）。決まりの数は定数に置き、確かめの規則と案内の文が同じ定数を見る
 - モデル（`app/Models/`）：`User`、`InvitationCode`
 - 共通の処理（`app/Support/`）
   - `RandomCode`：小文字の英字と数字で、まだ使われていない値を作る（共有ID・招待コード・回復コード・仮のパスワード）
@@ -150,13 +150,13 @@
 - コマンド（`app/Console/Commands/`）：`admin:invitation-code`（`CreateInvitationCode`）、`admin:grant`（`GrantAdmin`）、`admin:reset`（`ResetAdminPassword`）、`admin:delete-user`（`DeleteUser`。3-4b）
 - 判定：Gate の「admin」は `app/Providers/AppServiceProvider.php`（パスワードの決まりの登録も同じファイル）
 - データベース：`database/migrations/`（users・sessions・cache・jobs・invitation_codes などの表と、3-3c で足した users の `temporary_password_issued_at` の列）
-- 画面の言葉：`lang/ja/`（`auth.php`・`admin.php`・`profile.php`・`validation.php`）
+- 画面の言葉：`lang/ja/`（`auth.php`・`admin.php`・`profile.php`・`validation.php`。3-5b3 で、入力欄の案内の文の `hints.php` を足した）。操作ごとの成功と誤りの文と、案内の文の対応表は `docs/messages.md`（文を足す・変える・消すときは、表も直す）
 
 ### 画面の側（Inertia と React）
 
 - 画面のページ：`resources/js/pages/`（`Welcome`・`Register`・`Login`・`RecoveryCode`・`PasswordReset`・`PasswordChange`・`Dashboard`・`Profile`・`Admin`）。ここにはページだけを置く（下のものは全部ページとして本番のビルドに入る。画面の側のテストは `tests/js/` に置く）。入口は `resources/js/app.tsx`、HTML の外側は `resources/views/app.blade.php`
 - 画面の外枠（3-5a）：`resources/js/layouts/`（`index.ts` 振り分けの表 `PAGE_LAYOUTS` と `layoutFor`、`authenticated-layout.tsx` ログインの後の外枠と共通のヘッダー、`guest-layout.tsx` ログインの前の外枠、`brand-mark.tsx` 印）。`app.tsx` の `createInertiaApp({ layout })` で、ページの名前から選ぶ（表に無い名前はログインの前の外枠）。ページが自分で `layout` を持てば、そちらが先（後のボードの画面は、ログインの後の外枠とボードのヘッダーを入れ子に指定する）
-- 見た目の決まり（3-5a）：`resources/css/app.css` の1か所。基礎の層（`--base-*`。値）と目的別の層（`--background`・`--primary`・`--success` など。基礎の層を指す）に分け、ページと部品は目的別の層の名前のクラスだけを使う。Tailwind の既定の色は外してある。3-5b2 で、知らせの帯の地と枠の目的の名前 `success-bg`・`success-border`（基礎の層の緑の 50・200 の段を指す）を足した。`@theme` の名前の頭とクラスの頭の対応は、ファイルの頭の注釈にある。暗い表示の塊（`.dark`）は、今は付ける処理が無く使われていない（3-5c で作り直す）
+- 見た目の決まり（3-5a）：`resources/css/app.css` の1か所。基礎の層（`--base-*`。値）と目的別の層（`--background`・`--primary`・`--success` など。基礎の層を指す）に分け、ページと部品は目的別の層の名前のクラスだけを使う。Tailwind の既定の色は外してある。3-5b2 で、知らせの帯の地と枠の目的の名前 `success-bg`・`success-border`（基礎の層の緑の 50・200 の段を指す）を足した。3-5b3 で、入力欄の案内の文の目的の名前 `hint`（基礎の層に足した `--base-gray-500` を指す。白い地との比 4.83:1。ラベルの `label` より薄い）を足し、ログインの前の箱の幅（`--container-panel`）を 420px から 520px にした（案内の文をラベルの横に1行で置くため）。`@theme` の名前の頭とクラスの頭の対応は、ファイルの頭の注釈にある。暗い表示の塊（`.dark`）は、今は付ける処理が無く使われていない（3-5c で作り直す）
 - フォント（3-5a）：英字は Inter（`@fontsource-variable/inter`。ビルドの出力に入り、同じサイトの `/build/assets/` から届く）、日本語は OS に入っている字。外のサービスからは読まない
 - フォーカスの印（3-5a）：ブラウザの既定に任せる。部品で印を消したり、独自の輪を足したりしない
 - 確かめの窓（3-5b1）：`resources/js/components/confirm-dialog.tsx`（`ConfirmDialog`。見出し・説明・進むの文字・進むときの処理・開くボタンの文字と形（`variant`・`disabled`）を受け取る。ボタンの並びと初めのフォーカスは部品が決める）と、`resources/js/components/ui/alert-dialog.tsx`（shadcn の道具で足し、色とフォーカスの印を決まりに合わせた）。取り消しにくい操作の前の確かめは、ブラウザの確かめの画面ではなくこれを使う（今は共有ID の作り直しと仮のパスワードの発行）
@@ -164,9 +164,11 @@
 - 区画（3-5b4）：`resources/js/components/section.tsx`（`Section`。見出し・右の操作（要るときだけ）・中身を受け取る。区画の箱の形と頭の行（左に見出し、右に操作）はここだけで決め、ページは書かない。見出しを `aria-labelledby` で区画の名前として結ぶ。`className` は受け取らない）
 - 1つの画面で1つずつ送る（3-5b4）：`resources/js/lib/use-visit-in-progress.ts`（`useVisitInProgress`。Inertia の送信の始まりと終わりの知らせ（`router.on('start')`・`router.on('finish')`）から、送っている途中かを返す。先読みは数えない）。送るボタンの `disabled` と、送る関数の頭（送っている間は何もしない）で使う（プロフィール・管理者の画面・パスワードを変える欄）。送る前の差し込みの処理（interceptor）は使っていない（投げると、終わりの知らせが来ずにボタンが止まったままになる。台帳「回収先が決まっていないもの」）
 - 知らせ（3-5b2）：`resources/js/components/status-message.tsx`（`StatusMessage` と `useStatusMessage`。薄い緑の帯。形は2つで、その画面での操作の結果は約5秒で消える形（`message`。`useStatusMessage` の `show` で出す）、画面に移ってきたときの知らせは消えない形（`text`）。どちらも `role="status"` の置き場所を初めから置き、中身だけを変える）。プロフィール・ログイン・管理者の画面で使う
-- アイコンだけのボタン（3-5b2）：`resources/js/components/icon-button.tsx`（`IconButton`。読み上げの名前（「対象＋動詞」）・浮かぶ説明（短い動詞）・アイコン・押したときの処理を受け取る。大きさは `icon` の段の 40px、形は ghost。浮かぶ説明は、マウスを乗せてから 200ms で、キーボードで移ったときはすぐ出る。待ち時間を配る `TooltipProvider` はこの部品の中に置く）と、`resources/js/components/ui/tooltip.tsx`（shadcn の tooltip。3-5b1 の足し方で足し、道具は button を書かなかった。`cn` の読み方を `@/lib/utils` にし、矢印の2つのクラスを人が直した）
+- アイコンだけのボタン（3-5b2）：`resources/js/components/icon-button.tsx`（`IconButton`。読み上げの名前（「対象＋動詞」）・浮かぶ説明（短い動詞）・アイコン・押したときの処理を受け取る。大きさは `icon` の段の 40px、形は ghost。浮かぶ説明は、マウスを乗せてから 200ms で、キーボードで移ったときはすぐ出る。待ち時間を配る `TooltipProvider` はこの部品の中に置く。操作する相手の要素の id を `controlsId` で受け取り、`aria-controls` に渡す（3-5b3。パスワードの目のボタンが入力欄を指す））と、`resources/js/components/ui/tooltip.tsx`（shadcn の tooltip。3-5b1 の足し方で足し、道具は button を書かなかった。`cn` の読み方を `@/lib/utils` にし、矢印の2つのクラスを人が直した）
+- 入力欄（3-5b3）：土台は `resources/js/components/field-frame.tsx`（`FieldFrame`）。ラベル・案内の文・誤りの文と、それらを入力欄につなぐこと（`aria-describedby` に、在るものだけを「案内の文 → 誤りの文」の順で入れる。誤りがあれば `aria-invalid`）をここだけで決める。入力欄は描く関数（`children`）で受け取り、土台が作ったつなぎ（id・name・`aria-describedby`・`aria-invalid`）を渡す。`Field`（`field.tsx`）と `PasswordField`（`password-field.tsx`。目のボタンつき）は、その上に入力欄だけを置く薄い部品で、使う側から受け取る入力欄の属性は `FieldInputProps` の `value`・`onChange`・`autoComplete` の3つ（ほかを渡すと型の検査で落ちる）。入力欄の字は 15px（`INPUT_CLASS`）。案内の文はラベルの横に、括弧を付けずに案内の色（`text-hint`）で出す（ラベルの要素の外。ラベルの行は折り返せる）。案内の文は共有データ `inputHints` から画面が受け取って `hint` で渡し、画面には決まりの数を書かない
+- id の決まり（3-5b3）：入力欄の id は、画面が書く、サーバーの欄の名前と同じもの（例 `login_id`）。この1つを、ラベルと入力欄を結ぶ（`htmlFor`）・送るときの名前（`name`）・誤りの鍵（`errors.login_id`）に使う。案内の文と誤りの文の id（`<欄のid>-hint`・`<欄のid>-error`）は、土台だけが欄の id から作り、画面は書かない。区画の見出しの id は、これとは別に React の `useId` で作る。表は `field-frame.tsx` の頭の注釈にある
 - コピー（3-5b2）：`resources/js/components/copy-button.tsx`（`CopyButton`。コピーする文字と「何をコピーするか」を受け取り、アイコンだけのボタンで出す。読み上げの名前は「〇〇をコピー」。できたら約2秒 ✓ と見えない「コピーしました。」、できなければ目に見える赤い文）と、`resources/js/components/copyable-value.tsx`（`CopyableValue`。値を枠の中に等幅で入れ、右にコピーのボタンを置く。値の枠には読み上げの名前を付けない）。回復コード・共有ID・招待コード・仮のパスワードの4か所で使う
-- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 保存の知らせ（押すたびに出し直し、約5秒で消す）。3-5b1 で `confirm-dialog.tsx` 確かめの窓。3-5b4 で `section.tsx` 区画の部品。3-5b2 で `icon-button.tsx` アイコンだけのボタン・`copyable-value.tsx` 値の枠とコピーのボタン）、`resources/js/components/ui/`（shadcn/ui の部品。ボタン（3-5a で大きさ・色・フォーカスの印を手で書き換えた。3-5b2 で `icon` の段を 40px、`icon-lg` を 44px に）と、確かめの窓の alert-dialog（3-5b1）と、浮かぶ説明の tooltip（3-5b2））
+- 画面の部品：`resources/js/components/`（`field.tsx`・`password-field.tsx`・`copy-button.tsx`。3-4a で `password-change-form.tsx` パスワードを変える欄（強制の画面とプロフィールの画面で使う）・`avatar.tsx` アバターの器（今は頭の1文字）・`avatar-menu.tsx` アバターのメニュー（プロフィール・管理者の画面・ログアウト）・`status-message.tsx` 知らせの帯（3-5b2 から、約5秒で消える形と、消えない形の2つ）。3-5b1 で `confirm-dialog.tsx` 確かめの窓。3-5b4 で `section.tsx` 区画の部品。3-5b2 で `icon-button.tsx` アイコンだけのボタン・`copyable-value.tsx` 値の枠とコピーのボタン。3-5b3 で `field-frame.tsx` 入力欄の土台）、`resources/js/components/ui/`（shadcn/ui の部品。ボタン（3-5a で大きさ・色・フォーカスの印を手で書き換えた。3-5b2 で `icon` の段を 40px、`icon-lg` を 44px に）と、確かめの窓の alert-dialog（3-5b1）と、浮かぶ説明の tooltip（3-5b2））
 - 画面の小さな処理：`resources/js/lib/`（`clipboard.ts` コピーする、`ime.ts` 変換を確定する Enter で送らない、`use-password-visibility.ts` パスワードを見せるか隠すか、`utils.ts`）
 - 型：`resources/js/types/index.ts`（全部の画面に渡すデータの型）
 
