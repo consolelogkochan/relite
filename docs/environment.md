@@ -87,8 +87,8 @@
 ### 置く手順（2026-12-05、2-4c）
 
 1. 置くコミットを main に入れる（push して CI が緑）
-2. 手元で、置くコミットに `rYYYYMMDD-N` のタグを付けて push する：`git tag r20261206-1 <コミット>`・`git push origin r20261206-1`
-3. GitHub の Release のワークフロー（`.github/workflows/release.yml`）が動く。build のジョブが、タグが main の上にあるかを確かめ、置くものの一覧だけを写し、固める前に確かめてから、`relite-<タグ>.tar.gz` と `relite-<タグ>.tar.gz.sha256` を作る。publish のジョブが Release を作って2つを載せる。2つのジョブが緑になったことを Actions の画面で見る
+2. 手元で、置くコミットに `rYYYYMMDD-N` のタグを付けて push する：`git tag r20261206-1 <コミット>`・`git push origin r20261206-1`。`scripts/release-tag.sh <タグ>` を使うと、この2と次の3（Release の run が終わるまで待ち、2つのジョブの結果を出す）を1回で行える。先に `scripts/release-tag.sh --dry-run <タグ>` で、打つ命令だけを見られる（2026-12-28）
+3. GitHub の Release のワークフロー（`.github/workflows/release.yml`）が動く。build のジョブが、タグが main の上にあるかを確かめ、置くものの一覧だけを写し、固める前に確かめてから、`relite-<タグ>.tar.gz` と `relite-<タグ>.tar.gz.sha256` を作る。publish のジョブが Release を作って2つを載せる。2つのジョブが緑になったことを Actions の画面で見る（`scripts/release-tag.sh` を使ったときは、その出力の2つのジョブの結果でも見られる）
 4. 人が SSH でサーバーに入り、`~/relite-shared/deploy.sh <タグ>` を打つ。手順が、自分の版と sha256 を表示してから、Release から2つを取ってきて sha256 を比べ、固まりの中の名前を確かめ、`releases/<タグ>/` に展開し、`shared` に結び、権限を付け、Basic 認証を足し、`migrate --force`・`optimize` をして、`current` を切り替える。その後、置いた後を確かめ（下の「置いた後の確かめ」）、通れば古い版を消す（外れたら消さない）。最後に「置きました：<タグ>」が出る
 5. 切り替えの前に失敗したら、作りかけの版を消して止まる（`current` は変わらない）。同じタグの版が既にあれば、上書きせずに止まる
 
@@ -183,6 +183,11 @@
 - `.github/workflows/release.yml`：`r` で始まるタグの push で動き、固まりと sha256 を GitHub の Release に載せる（2-4c）
 - `deploy/release/`：Release のジョブが使う手順（`check-tag.sh` タグの確かめ、`assemble.sh` 置くものだけを写す、`check-bundle.sh` 固める前の確かめ、`pack.sh` 固めて sha256 を作る）
 - `deploy/deploy.sh`：サーバーで人が打つ、置く・戻す手順（サーバーには手で写して置く。上の「置く手順」）
+- `scripts/`：決まった手順のスクリプト（2026-12-28。3-5b の後、3-5c の前に作った。どれも bash で、終わりの値で通ったか落ちたかを返す。判断の要らない手順を、毎回同じに動かすため）
+  - `precheck.sh`（事前確認。Claude Code が回す）：ブランチ・先頭のコミット・作業ツリーの変更の行数と一覧を出す。見込みのコミット（短いハッシュ）と行数を渡すと、それぞれ「合う／違う」を出し、違えば 0 以外で終わる
+  - `check-all.sh`（検査一式。Claude Code が回す）：Sail の中で、PHPUnit・Vitest・Pint（確かめだけ）・Larastan・型の検査・ESLint・Prettier（確かめだけ）・ビルド・3つの監査（CI の `audit` のジョブと同じ命令）の11を順に回し、1つずつ結果と件数を出し、最後に一覧の表を出す。落ちたものがあっても最後まで回し、落ちたものは出力の末尾だけを出す
+  - `scan-docs.sh`（docs の走査。Claude Code が回す）：`docs/` の差分（基準のコミットから先頭まで、または作業ツリー）の足した行を、語の一覧の語と、IPv4 の形と、ホームのパスの形で探し、当たった行をファイルと行で出す。語の一覧は公開しない所（手引きの写し）に置き、リポジトリには入れない。一覧が無ければ止まる。当たった行がまずいかは判定せず、目で見る
+  - `release-tag.sh`（タグと Release。人が手元で打つ）：タグの形を確かめ、手元の main が origin の main と同じで作業ツリーに変更が無いことを確かめてから、main の先頭にタグを付けて push し、Release のワークフローの run が終わるまで待って、2つのジョブの結果を出す。`--dry-run` で、打つ命令を出すだけにできる。サーバーには触れない（上の「置く手順」の2と3）
 
 ### 手元の環境と設定
 
