@@ -1,8 +1,9 @@
 import * as inertia from '@inertiajs/react';
 import { router } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
+import { TOOLTIP_DELAY_MS } from '@/components/ui/tooltip';
 import { AuthenticatedLayout } from '@/layouts';
 import DashboardPage from '@/pages/Dashboard';
 
@@ -39,6 +40,7 @@ afterEach(() => {
     page.name = '太郎';
     page.canOpenAdmin = false;
     vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
 /** 3-5a から、メニューはログインの後の外枠のヘッダーに置く。ダッシュボードを外枠に入れて描く */
@@ -178,4 +180,101 @@ test('メニューのログアウトを選ぶと、POST /logout を送る', () =
     expect(visit).toHaveBeenCalledTimes(1);
     expect(visit.mock.calls[0]?.[0]).toBe('/logout');
     expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'post' });
+});
+
+/** マウスを器に乗せる（浮かぶ説明は、マウスのときだけ待ち時間の後に出る） */
+function hover() {
+    fireEvent.pointerMove(trigger(), { pointerType: 'mouse' });
+}
+
+/** マウスを器から離して、乗せ直す（部品は、一度離れるまで乗せ直しを数えない） */
+function hoverAgain() {
+    fireEvent.pointerLeave(trigger(), { pointerType: 'mouse' });
+    hover();
+}
+
+// 3-5c の直しの一覧の5（マウス）
+test('器にマウスを乗せると、約200ms 後に浮かぶ説明「アカウント」が出る。読み上げの名前は「アカウントのメニュー」のまま', () => {
+    vi.useFakeTimers();
+    render(<Dashboard />);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    hover();
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS - 1));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('tooltip').textContent).toBe('アカウント');
+
+    // 浮かぶ説明の Trigger とメニューの Trigger は、1つのボタンに重なる
+    expect(screen.getAllByRole('button', { name: 'アカウントのメニュー' })).toHaveLength(1);
+    expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger().textContent).toBe('太');
+});
+
+// 3-5c の直しの一覧の5（キーボード）
+test('キーボードで器に移ると、待たずに浮かぶ説明「アカウント」が出る', () => {
+    vi.useFakeTimers();
+    render(<Dashboard />);
+
+    act(() => trigger().focus());
+    expect(screen.getByRole('tooltip').textContent).toBe('アカウント');
+});
+
+// 3-5c の直しの一覧の6
+test('メニューを開くと浮かぶ説明は閉じ、開いている間はマウスを乗せても出ない。Esc でメニューが閉じる', () => {
+    vi.useFakeTimers();
+    render(<Dashboard />);
+
+    hover();
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS));
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+
+    // キーボードで開く（出ている浮かぶ説明が閉じる）
+    act(() => trigger().focus());
+    fireEvent.keyDown(trigger(), { key: 'Enter' });
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    // 開いている間に乗せ直しても出ない
+    hoverAgain();
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS * 5));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+});
+
+// 3-5c の直しの一覧の6（マウスで押して開く）
+test('浮かぶ説明が出ているときに器を押してメニューを開くと、浮かぶ説明は閉じる', () => {
+    vi.useFakeTimers();
+    render(<Dashboard />);
+
+    hover();
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS));
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+
+    fireEvent.pointerDown(trigger(), { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    hoverAgain();
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS * 5));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+});
+
+// 3-5c の直しの一覧の6：メニューを閉じた後は、また出る（出さないのは開いている間だけ）
+test('メニューを閉じた後に乗せ直すと、浮かぶ説明はまた出る', () => {
+    vi.useFakeTimers();
+    render(<Dashboard />);
+
+    fireEvent.pointerDown(trigger(), { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    act(() => trigger().blur());
+
+    hoverAgain();
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS));
+    expect(screen.getByRole('tooltip').textContent).toBe('アカウント');
 });

@@ -51,3 +51,12 @@ test('アイコンの段は icon-sm（28px）< icon（40px）< icon-lg（44px）
     expect(classesOf('ふつう')).toContain('size-10');
     expect(classesOf('大きい')).toContain('size-11');
 });
+
+// 3-5c の直しの一覧の3：主のボタンに乗せたときは、透かさずに目的の名前の色（白い字との比が下がらない）
+test('主のボタンに乗せたときの地は primary-hover で、主の色を透かすクラスを使わない', () => {
+    render(<Button>主</Button>);
+
+    const classes = classesOf('主');
+    expect(classes).toContain('hover:bg-primary-hover');
+    expect(classes.filter((name) => name.startsWith('hover:bg-primary/'))).toEqual([]);
+});

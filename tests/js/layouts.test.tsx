@@ -105,6 +105,8 @@ test.each(AUTHENTICATED_PAGES)(
         );
         expect(within(header).getByText('太郎')).toBeTruthy();
         expect(within(header).getByRole('button', { name: 'アカウントのメニュー' })).toBeTruthy();
+        // 3-5c の一覧の1：表示の切り替えのボタンは、ログインの後のヘッダーにある
+        expect(within(header).getByRole('button', { name: '暗い表示にする' })).toBeTruthy();
         // ページの見出しは、中身（main）の頭に1つ
         const main = screen.getByRole('main');
         expect(within(main).getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -128,6 +130,8 @@ test.each(GUEST_PAGES)(
 
         expect(screen.queryByRole('banner')).toBeNull();
         expect(screen.queryByRole('button', { name: 'アカウントのメニュー' })).toBeNull();
+        // 3-5c：ログインの前の画面には、表示の切り替えのボタンを置かない（ログインの前の外枠に置き場所が無いため）
+        expect(screen.queryByRole('button', { name: /表示にする$/ })).toBeNull();
         // 「ReLite」はリンクにしない
         expect(screen.queryByRole('link', { name: 'ReLite' })).toBeNull();
         expect(screen.getByRole('main')).toBeTruthy();

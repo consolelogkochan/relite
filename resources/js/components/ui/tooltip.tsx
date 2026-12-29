@@ -2,8 +2,16 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { Tooltip as TooltipPrimitive } from 'radix-ui';
 
+/**
+ * マウスを乗せてから浮かぶ説明が出るまでの待ち時間（ミリ秒）。0 だと通り過ぎるだけで出てうるさいので少し待つが、
+ * 長く待たせない程度にする（Radix の既定の 700 は遅い）。キーボードで移ったときは、この待ち時間に関わらずすぐ出る（Radix の動き）。
+ * TooltipProvider の既定の値にする（使う側は渡さない）。shadcn の道具でこのファイルを足し直して既定が 0 に戻ったら、ここを書き直す
+ * （tests/js/icon-button.test.tsx などの待ち時間のテストが落ちて気づける）
+ */
+const TOOLTIP_DELAY_MS = 200;
+
 function TooltipProvider({
-    delayDuration = 0,
+    delayDuration = TOOLTIP_DELAY_MS,
     ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
     return (
@@ -47,4 +55,4 @@ function TooltipContent({
     );
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+export { Tooltip, TOOLTIP_DELAY_MS, TooltipContent, TooltipProvider, TooltipTrigger };

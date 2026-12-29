@@ -1,7 +1,9 @@
 import { Link, router } from '@inertiajs/react';
 import { DropdownMenu } from 'radix-ui';
+import { useState } from 'react';
 
 import { Avatar } from '@/components/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type AvatarMenuProps = {
     /** 表示の名前（器の頭の1文字に使う） */
@@ -17,13 +19,33 @@ const ITEM_CLASS =
  * アバターの器を押すと開く小さなメニュー（プロフィール・管理者の画面・ログアウト）。
  * 開け閉め・キーボードでの操作・読み上げへの伝え方（aria-expanded・role="menu"）・Escape とメニューの外で閉じることは、
  * Radix の DropdownMenu に任せる。ログインの後の外枠（AuthenticatedLayout）の共通のヘッダーに置く
+ *
+ * 器は文字の無いボタン（狭い画面では名前も隠れる）なので、浮かぶ説明「アカウント」を付ける（3-5c）。
+ * 出方は IconButton と同じ（マウスを乗せて TooltipProvider の既定の待ち時間の後、キーボードで移るとすぐ）。
+ * 重ね方：浮かぶ説明の Trigger とメニューの Trigger を asChild で重ね、1つの button にする（読み上げで
+ * ボタンが2つに分かれず、フォーカスの止まる所も1つ）。メニューが開いている間は、浮かぶ説明を出さない
+ * （メニューの上に重なって項目を隠さないため）。出す・閉じるの決め方（押したとき・フォーカスが外れたときに
+ * 閉じるなど）は Radix の浮かぶ説明に任せ、メニューが開いているかだけをここで重ねる
  */
 export function AvatarMenu({ name, canOpenAdmin = false }: AvatarMenuProps) {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [tooltipOpen, setTooltipOpen] = useState(false);
+
     return (
-        <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger aria-label="アカウントのメニュー" className="rounded-full">
-                <Avatar name={name} />
-            </DropdownMenu.Trigger>
+        <DropdownMenu.Root modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+            <TooltipProvider>
+                <Tooltip open={tooltipOpen && !menuOpen} onOpenChange={setTooltipOpen}>
+                    <TooltipTrigger asChild>
+                        <DropdownMenu.Trigger
+                            aria-label="アカウントのメニュー"
+                            className="rounded-full"
+                        >
+                            <Avatar name={name} />
+                        </DropdownMenu.Trigger>
+                    </TooltipTrigger>
+                    <TooltipContent>アカウント</TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
             <DropdownMenu.Portal>
                 <DropdownMenu.Content
                     align="end"

@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { AvatarMenu } from '@/components/avatar-menu';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { BrandMark } from '@/layouts/brand-mark';
 import type { SharedProps } from '@/types';
 
@@ -27,6 +28,8 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
                         ReLite
                     </Link>
                     <div className="flex min-w-0 items-center gap-3">
+                        {/* 表示の切り替え（3-5c）。名前とアバターは組なので、その左に置く */}
+                        <ThemeToggle />
                         {/* 狭い画面では名前の文字を隠す（器のボタンの読み上げの名前は「アカウントのメニュー」） */}
                         <span className="hidden truncate text-sm text-muted-foreground sm:inline">
                             {name}

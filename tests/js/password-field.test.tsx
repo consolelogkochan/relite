@@ -2,7 +2,7 @@ import * as inertia from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import { TOOLTIP_DELAY_MS } from '@/components/icon-button';
+import { TOOLTIP_DELAY_MS } from '@/components/ui/tooltip';
 import { PasswordField } from '@/components/password-field';
 import Register from '@/pages/Register';
 

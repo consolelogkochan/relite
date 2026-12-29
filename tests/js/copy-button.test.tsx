@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { COPY_MESSAGE_MS, CopyButton } from '@/components/copy-button';
-import { TOOLTIP_DELAY_MS } from '@/components/icon-button';
+import { TOOLTIP_DELAY_MS } from '@/components/ui/tooltip';
 
 const clipboard = vi.hoisted(() => ({ copyText: vi.fn<(text: string) => Promise<boolean>>() }));
 

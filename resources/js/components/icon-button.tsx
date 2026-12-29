@@ -3,12 +3,6 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-/**
- * マウスを乗せてから浮かぶ説明が出るまでの待ち時間（ミリ秒）。0 だと通り過ぎるだけで出てうるさいので少し待つが、
- * 長く待たせない程度にする（Radix の既定の 700 は遅い）。キーボードで移ったときは、この待ち時間に関わらずすぐ出る（Radix の動き）
- */
-export const TOOLTIP_DELAY_MS = 200;
-
 type IconButtonProps = {
     /** 読み上げの名前。「対象＋動詞」（例「共有IDをコピー」）。アイコンだけでは何のボタンか分からないので必ず渡す */
     label: string;
@@ -27,12 +21,13 @@ type IconButtonProps = {
  * - 大きさは icon の段（40px。ふつうのボタンの高さと同じ）、形は ghost
  * - 浮かぶ説明は、マウスを乗せたとき（約200ms 後）とキーボードで移ったとき（すぐ）に出る（触る画面では出ない）。Esc で閉じる
  *
- * 浮かぶ説明の決まり（待ち時間）を持つ TooltipProvider は、この部品の中に置く。浮かぶ説明を使うのは
- * この部品だけで、ページや外枠に置かなくても、どの画面でもテストでも同じ待ち時間で動くため
+ * 浮かぶ説明の決まり（待ち時間）を持つ TooltipProvider は、この部品の中に置く。待ち時間は TooltipProvider の
+ * 既定（ui/tooltip.tsx の TOOLTIP_DELAY_MS）に任せて渡さない。浮かぶ説明を使うのはこの部品とアバターの器
+ * （avatar-menu.tsx。自分の中に置く）だけで、ページや外枠に置かなくても、どの画面でもテストでも同じ待ち時間で動くため
  */
 export function IconButton({ label, tooltip, icon, onClick, controlsId }: IconButtonProps) {
     return (
-        <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
+        <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
                     <Button

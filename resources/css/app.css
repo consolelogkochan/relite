@@ -11,6 +11,9 @@
  *
  * ページと部品は、目的別の層の名前のクラス（bg-background・text-primary・rounded-section など）だけを使う。
  * 値を変えるときは基礎の層を、目的の指す先を変えるとき（暗い表示など）は目的別の層を書き換える。
+ * 暗い表示は、html の要素に dark の印が付いたときに、下の .dark の塊が目的別の層を書き換えて作る（3-5c）。
+ * 部品に dark: の書き分けは書かない（目的別の層だけで、両方の表示が成り立つようにする）。
+ * 印を付けるのは app.blade.php の head の処理（描き始める前）と resources/js/lib/theme.ts（ボタンで切り替えたとき）
  * Tailwind の既定の色（red-600・gray-100・white など）は外してあるので、クラスに書いても色は付かない。
  * フォーカスの印はブラウザの既定に任せる。部品で消したり独自の輪を足したりしない（判断18）
  *
@@ -29,7 +32,8 @@
  * @theme で名前を足したら resources/js/lib/utils.ts にも足す（クラスをまとめる cn に教えるため。tests/js/cn.test.ts が見る）
  */
 
-@custom-variant dark (&:is(.dark *));
+/* dark: の書き方を、印（html の class="dark"）で効かせる。形は Tailwind の文書の Toggling dark mode manually（https://tailwindcss.com/docs/dark-mode、v4.3。2026-12-29 に読んだ） */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Tailwind の既定の色を外す（決まりの外の色のクラスを生まない） */
 @theme {
@@ -49,6 +53,7 @@
     --color-popover-foreground: var(--popover-foreground);
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
+    --color-primary-hover: var(--primary-hover);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-muted: var(--muted);
@@ -110,23 +115,37 @@
 /* 基礎の層（値） */
 :root {
     --base-white: #ffffff;
-    --base-gray-50: #f6f6fb; /* 少し青みのある地 */
+    --base-black: #000000;
+    /* 少し藍みのある白に近い地（明るい表示の画面の地だけ）。灰の段とも藍の段とも違うので、段の数を付けない名前にする（3-5c） */
+    --base-indigo-wash: #f6f6fb;
+    /* 灰の段（値は Tailwind の zinc と同じ） */
+    --base-gray-50: #fafafa;
     --base-gray-100: #f4f4f5;
     --base-gray-200: #e4e4e7;
     --base-gray-300: #d4d4d8;
+    --base-gray-400: #a1a1aa;
     --base-gray-500: #71717a;
     --base-gray-600: #52525b;
     --base-gray-700: #3f3f46;
+    --base-gray-800: #27272a;
     --base-gray-900: #18181b;
+    --base-gray-950: #09090b;
     --base-indigo-100: #e0e7ff;
+    --base-indigo-200: #c7d2fe;
+    --base-indigo-300: #a5b4fc;
     --base-indigo-600: #4f46e5;
     --base-indigo-700: #4338ca;
     --base-indigo-800: #3730a3;
     --base-indigo-900: #312e81;
+    --base-red-400: #f87171;
     --base-red-600: #dc2626;
+    --base-red-700: #b91c1c;
     --base-green-50: #f0fdf4;
     --base-green-200: #bbf7d0;
+    --base-green-400: #4ade80;
     --base-green-700: #15803d;
+    --base-green-900: #14532d;
+    --base-green-950: #052e16;
 
     /* 英字は Inter（npm の部品。ビルドの出力に入る）、日本語は OS に入っている字 */
     --base-font-sans:
@@ -145,7 +164,7 @@
 
 /* 目的別の層（明るい表示。値は基礎の層を指す） */
 :root {
-    --background: var(--base-gray-50); /* 画面の地 */
+    --background: var(--base-indigo-wash); /* 画面の地 */
     --foreground: var(--base-gray-900); /* 本文・見出し */
     --card: var(--base-white); /* ヘッダー・区画の箱・ログインの前の箱 */
     --card-foreground: var(--base-gray-900);
@@ -153,13 +172,16 @@
     --popover-foreground: var(--base-gray-900);
     --primary: var(--base-indigo-600); /* 主のボタン・印・チェック */
     --primary-foreground: var(--base-white);
+    /* 主のボタンに乗せたときの地（白い字との比 7.90:1。透けさせると箱の地が混ざって比が下がるので、1段濃い色を置く） */
+    --primary-hover: var(--base-indigo-700);
     --secondary: var(--base-gray-100);
     --secondary-foreground: var(--base-gray-900);
     --muted: var(--base-gray-100); /* 重ねたときの地 */
     --muted-foreground: var(--base-gray-600); /* 弱い文字 */
     --accent: var(--base-gray-100); /* メニューの項目の選択中 */
     --accent-foreground: var(--base-gray-900);
-    --destructive: var(--base-red-600); /* 誤り */
+    /* 誤り。誤りのボタン（この色を 10%・乗せたとき 20% に透かした地）の上の字も 4.5:1 に届くよう、600 より1段濃い 700 */
+    --destructive: var(--base-red-700);
     --success: var(--base-green-700); /* うまくいった知らせ（文字） */
     --success-bg: var(--base-green-50); /* うまくいった知らせの帯の地 */
     --success-border: var(--base-green-200); /* うまくいった知らせの帯の枠 */
@@ -170,7 +192,8 @@
     --avatar: var(--base-indigo-100); /* アバターの器の地 */
     --avatar-foreground: var(--base-indigo-800);
     --border: var(--base-gray-200); /* 箱の枠・区切り */
-    --input: var(--base-gray-300); /* 入力欄の枠 */
+    /* 入力欄の枠（欄は箱と同じ地の上にあり、枠が欄の場所を示す。箱の地との比 4.83:1） */
+    --input: var(--base-gray-500);
     --overlay: color-mix(in srgb, var(--base-gray-900) 40%, transparent); /* 確かめの窓の後ろの幕 */
 
     --radius: var(--base-radius-8); /* ボタン・入力欄 */
@@ -181,27 +204,45 @@
 }
 
 /*
- * 暗い表示の目的別の層。今は .dark を付ける処理が無く、使われていない。3-5c で作り直す（中身は shadcn の初めの値のまま）。
- * 3-5a・3-5b で足した目的の名前（success・success-bg・success-border・label・hint・link・link-hover・avatar・avatar-foreground・overlay）は、ここには置いていない（3-5c で決める）
+ * 暗い表示の目的別の層（3-5c）。html の要素に dark の印が付くと、目的別の層の全部の名前を、ここの値に書き換える。
+ * 値は基礎の層を指す（直の色を書かない）。:root の目的別の層に名前を足したら、ここにも足す（tests/js/theme-css.test.ts が見る）。
+ * 影（--section-shadow・--panel-shadow）は書き換えない（暗い地では見えにくいが、箱は枠でも分かれる）
  */
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
+    /* ブラウザが描く部分（巻き取りの棒・入力欄の部品など）も暗くする */
+    color-scheme: dark;
+
+    --background: var(--base-gray-950);
+    --foreground: var(--base-gray-50);
+    --card: var(--base-gray-900);
+    --card-foreground: var(--base-gray-50);
+    --popover: var(--base-gray-900);
+    --popover-foreground: var(--base-gray-50);
+    /* 主の色は明るい表示と同じ（1段明るい 500 は白い字との比が 4.5:1 に届かない） */
+    --primary: var(--base-indigo-600);
+    --primary-foreground: var(--base-white);
+    --primary-hover: var(--base-indigo-700);
+    --secondary: var(--base-gray-800);
+    --secondary-foreground: var(--base-gray-50);
+    --muted: var(--base-gray-800);
+    --muted-foreground: var(--base-gray-400);
+    --accent: var(--base-gray-800);
+    --accent-foreground: var(--base-gray-50);
+    --destructive: var(--base-red-400);
+    --success: var(--base-green-400);
+    --success-bg: var(--base-green-950);
+    --success-border: var(--base-green-900);
+    --label: var(--base-gray-300);
+    /* 案内は弱い文字と同じ段（明るい表示のように1段薄い 500 にすると、箱の地との比が 4.5:1 に届かない） */
+    --hint: var(--base-gray-400);
+    --link: var(--base-indigo-300);
+    --link-hover: var(--base-indigo-200);
+    --avatar: var(--base-indigo-900);
+    --avatar-foreground: var(--base-indigo-200);
+    --border: var(--base-gray-800);
+    /* 入力欄の枠は明るい表示と同じ段（箱の地との比 3.67:1。700 では 1.70 で 3:1 に届かない） */
+    --input: var(--base-gray-500);
+    --overlay: color-mix(in srgb, var(--base-black) 60%, transparent);
 }
 
 @layer base {

@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Copy } from 'lucide-react';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-import { IconButton, TOOLTIP_DELAY_MS } from '@/components/icon-button';
+import { IconButton } from '@/components/icon-button';
+import { TOOLTIP_DELAY_MS } from '@/components/ui/tooltip';
 
 beforeAll(() => {
     // jsdom に無いもの（浮かぶ説明の位置を決める部品が使う）
